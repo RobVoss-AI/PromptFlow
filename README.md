@@ -15,11 +15,14 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 ### Script Management
 - Create, save, edit, and organize multiple scripts
 - Persistent storage via IndexedDB — scripts survive browser restarts
-- Drag-and-drop file import (.txt files)
+- Scripts save as you type
+- Import .docx, .rtf, .txt, .md and .html, or paste from Google Docs with headings intact
 - Section markers for easy navigation within long scripts
 
 ### Teleprompter
-- Smooth auto-scrolling with adjustable speed (1–100)
+- Auto-scroll set in real words per minute (60–260), keeping your place when size or width changes
+- `[bracketed cues]` show small and are left out of word counts and timing
+- Drag, scroll, or use a presentation clicker to move through the script
 - Adjustable font size (20–120px)
 - Mirror mode for glass teleprompter rigs
 - Fullscreen mode for distraction-free presenting
@@ -29,7 +32,8 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 
 ### Voice Tracking
 - Real-time speech recognition syncs scroll position to your voice
-- Works alongside or instead of auto-scroll
+- Waits when you pause and finds you again if you skip ahead
+- Falls back to your set pace if the microphone or connection drops
 - Detects when you go off-script
 
 ### WPM Coaching
@@ -44,7 +48,7 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 - Coaching notes based on your performance
 
 ### Multi-Window Control
-- BroadcastChannel API allows controlling the prompter from a separate browser window
+- The Remote button opens a control window with your upcoming text (same browser, second screen)
 - Run the script on one screen while controlling from another
 - Useful for dual-monitor setups and presentation rigs
 
@@ -61,7 +65,9 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 | `S` | Open section jump panel |
 | `C` | Start countdown |
 | `?` | Show keyboard shortcuts |
-| `Ctrl+R` | Start/stop recording |
+| `Shift+R` | Start/stop audio recording |
+| `←` / `→` | Back / forward a line |
+| `PgUp` / `PgDn` | Previous / next section |
 
 ---
 

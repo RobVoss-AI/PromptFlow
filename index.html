@@ -272,23 +272,23 @@
            ============================================================ */
         #page-prompter { position: relative; }
         .prompter-toolbar {
-            padding: 12px 20px; background: var(--bg-dark);
+            padding: 12px; background: var(--bg-dark);
             border-bottom: 1px solid var(--border);
-            display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex-shrink: 0;
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
             z-index: 50;
         }
         .prompter-toolbar .toolbar-group {
             display: flex; align-items: center; gap: 8px;
         }
         .prompter-toolbar .toolbar-divider {
-            width: 1px; height: 28px; background: var(--border); margin: 0 4px;
+            width: 1px; height: 28px; background: var(--border);
         }
         .prompter-toolbar label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
         .prompter-toolbar .speed-display {
             min-width: 32px; text-align: center; font-size: 13px;
             font-weight: 600; color: var(--gold-light); font-variant-numeric: tabular-nums;
         }
-        .prompter-toolbar input[type="range"] { width: 120px; }
+        .prompter-toolbar input[type="range"] { width: 90px; }
         .prompter-toolbar input[type="number"] {
             width: 60px; padding: 4px 8px; font-size: 13px; text-align: center;
             background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius);
@@ -358,14 +358,14 @@
         }
 
         .prompter-text-wrapper {
-            position: absolute; left: 50%; width: 70%; max-width: 900px;
+            position: absolute; left: 50%; width: var(--prompt-width, 70%);
             transform: translateX(-50%);
             padding-top: 50vh; padding-bottom: 50vh;
         }
         .prompter-text-wrapper.mirror { transform: translateX(-50%) scaleX(-1); }
 
         .prompter-line {
-            font-size: 48px; line-height: 1.8; text-align: center;
+            font-size: var(--prompt-size, 48px); line-height: 1.5; text-align: center;
             color: var(--text-primary); transition: opacity 0.2s;
             padding: 2px 0;
         }
@@ -374,6 +374,23 @@
             text-transform: uppercase; letter-spacing: 3px; padding: 20px 0;
             border-top: 1px solid rgba(201,162,39,0.2); margin-top: 20px;
         }
+        .prompter-line.blank { height: 0.6em; padding: 0; }
+        .prompter-line .w { transition: opacity 0.25s; }
+        .prompter-line .w.read { opacity: 0.4; }
+        .prompter-line .cue { color: var(--gold-light); font-size: 0.6em; font-style: italic; }
+        .prompter-viewport { touch-action: none; }
+        #btn-exit-fs { display: none; position: absolute; top: 12px; left: 12px; z-index: 40; opacity: 0.5; }
+        body.prompter-fullscreen #btn-exit-fs { display: inline-flex; }
+
+        /* Remote control window */
+        #remote { display: none; position: fixed; inset: 0; z-index: 9999; background: var(--bg-deepest);
+            padding: 24px; flex-direction: column; gap: 16px; }
+        body.is-remote #splash, body.is-remote #app { display: none; }
+        body.is-remote #remote { display: flex; }
+        #remote .r-status { font-size: 15px; color: var(--text-secondary); }
+        #remote .r-next { font-size: 20px; line-height: 1.5; flex: 1; overflow: hidden; }
+        #remote .r-row { display: flex; gap: 12px; }
+        #remote .r-row .btn { flex: 1; justify-content: center; min-height: 56px; font-size: 16px; }
         .prompter-placeholder {
             text-align: center; color: var(--text-muted); font-size: 20px;
             padding-top: 30vh;
@@ -526,6 +543,9 @@
             .sidebar-footer { display: none; }
             #page-scripts .page-body { flex-direction: column; }
             .scripts-library { width: 100%; min-width: unset; max-height: 200px; }
+            .prompter-text-wrapper { width: max(92%, var(--prompt-width, 70%)); }
+            .prompter-toolbar, .prompter-info-bar { flex-wrap: nowrap; overflow-x: auto; }
+            .prompter-toolbar > *, .prompter-info-bar > * { flex-shrink: 0; white-space: nowrap; }
         }
         /* ============================================================
            DRAG & DROP ZONE
@@ -563,7 +583,7 @@
             margin-top: -4px;
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="jszip.min.js"></script>
 </head>
 <body>
 
@@ -587,6 +607,8 @@
         <div class="shortcut-row"><span>Reset to top</span><span class="shortcut-key">R</span></div>
         <div class="shortcut-row"><span>Speed up</span><span class="shortcut-key">&#x2191;</span></div>
         <div class="shortcut-row"><span>Slow down</span><span class="shortcut-key">&#x2193;</span></div>
+        <div class="shortcut-row"><span>Back / forward a line</span><span class="shortcut-key">&#x2190; &#x2192;</span></div>
+        <div class="shortcut-row"><span>Previous / next section (clickers too)</span><span class="shortcut-key">PgUp PgDn</span></div>
         <div class="shortcut-row"><span>Font size up</span><span class="shortcut-key">+</span></div>
         <div class="shortcut-row"><span>Font size down</span><span class="shortcut-key">-</span></div>
         <div class="shortcut-row"><span>Toggle mirror</span><span class="shortcut-key">M</span></div>
@@ -594,12 +616,22 @@
         <div class="shortcut-row"><span>Toggle voice tracking</span><span class="shortcut-key">V</span></div>
         <div class="shortcut-row"><span>Toggle sections panel</span><span class="shortcut-key">S</span></div>
         <div class="shortcut-row"><span>Start with countdown</span><span class="shortcut-key">C</span></div>
-        <div class="shortcut-row"><span>Toggle recording</span><span class="shortcut-key">Ctrl+R</span></div>
+        <div class="shortcut-row"><span>Toggle recording</span><span class="shortcut-key">Shift+R</span></div>
         <div class="shortcut-row"><span>Show/hide shortcuts</span><span class="shortcut-key">?</span></div>
         <div style="text-align:center; margin-top:20px;">
             <button class="btn btn-ghost" onclick="document.getElementById('shortcuts-overlay').classList.remove('visible')">Close</button>
         </div>
     </div>
+</div>
+
+<!-- Remote control window (index.html?remote=1) -->
+<div id="remote">
+    <div class="r-status" id="r-status">Looking for the prompter window…</div>
+    <div class="r-next" id="r-next"></div>
+    <div class="r-row"><button class="btn btn-gold" data-cmd="toggle" id="r-play">Play</button><button class="btn btn-ghost" data-cmd="reset">Reset</button></div>
+    <div class="r-row"><button class="btn btn-blue" data-cmd="section" data-val="-1">Previous section</button><button class="btn btn-blue" data-cmd="section" data-val="1">Next section</button></div>
+    <div class="r-row"><button class="btn btn-ghost" data-cmd="rows" data-val="-1">Back a line</button><button class="btn btn-ghost" data-cmd="rows" data-val="1">Forward a line</button></div>
+    <div class="r-row"><button class="btn btn-ghost" data-cmd="pace" data-val="-5">Slower</button><button class="btn btn-ghost" data-cmd="pace" data-val="5">Faster</button><button class="btn btn-ghost" data-cmd="font" data-val="-4">Smaller</button><button class="btn btn-ghost" data-cmd="font" data-val="4">Larger</button></div>
 </div>
 
 <!-- ============================================================
@@ -650,7 +682,7 @@
                 </h2>
                 <div style="display:flex;gap:8px;">
                     <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-                        Upload File <input type="file" id="file-upload" accept=".txt,.md,.rtf,.docx,.doc,.html,.htm" style="display:none;">
+                        Upload File <input type="file" id="file-upload" accept=".txt,.md,.rtf,.docx,.html,.htm" style="display:none;">
                     </label>
                     <button class="btn btn-gold btn-sm" id="btn-load-prompter">Load into Prompter</button>
                 </div>
@@ -668,7 +700,7 @@
                 <div class="script-editor">
                     <input type="text" id="script-title" placeholder="Script title..." value="Untitled Script">
                     <div class="section-hint">
-                        Tip: Use <strong>## Section Name</strong> on a new line to create section markers. Sections appear as jump points in the prompter.
+                        Tip: Use <strong>## Section Name</strong> on a new line for sections you can jump to, and <strong>[brackets]</strong> for cues like [pause] or [next slide]. Cues show small in gold and are left out of your word count.
                     </div>
                     <div class="import-info">
                         Drop or upload <strong>.docx</strong> / <strong>.txt</strong> / <strong>.md</strong> files — or drag text straight from <strong>Google Docs</strong>. Headings are auto-detected as sections.
@@ -679,6 +711,7 @@
                             <span>Est. time: <span class="stat-val" id="stat-time">0:00</span></span>
                             <span>Sections: <span class="stat-val" id="stat-sections">0</span></span>
                             <span id="format-indicator"></span>
+                            <span id="save-status"></span>
                         </div>
                         <div class="spacer"></div>
                         <button class="btn btn-ghost btn-sm" id="btn-auto-sections" title="Detect headings and convert to sections">Auto-Sections</button>
@@ -721,9 +754,10 @@ In summary..."></textarea>
                 </div>
                 <div class="toolbar-divider"></div>
                 <div class="toolbar-group">
-                    <label>Speed</label>
-                    <input type="range" id="ctrl-speed" min="1" max="100" value="30">
-                    <span class="speed-display" id="speed-display">30</span>
+                    <label for="ctrl-speed">Pace</label>
+                    <input type="range" id="ctrl-speed" min="60" max="260" step="5" value="140">
+                    <span class="speed-display" id="speed-display">140</span>
+                    <label>wpm</label>
                 </div>
                 <div class="toolbar-divider"></div>
                 <div class="toolbar-group">
@@ -742,7 +776,8 @@ In summary..."></textarea>
                 <div class="toolbar-divider"></div>
                 <div class="toolbar-group">
                     <button class="btn btn-ghost btn-sm" id="btn-sections-toggle" title="Sections (S)">Sections</button>
-                    <button class="btn btn-ghost btn-sm" id="btn-record" title="Record (Ctrl+R)">Record</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-record" title="Record audio (Shift+R)">Record</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-remote" title="Open a control window for a second screen">Remote</button>
                 </div>
                 <div class="toolbar-spacer"></div>
                 <div class="toolbar-group">
@@ -779,9 +814,10 @@ In summary..."></textarea>
             </div>
 
             <div class="prompter-viewport" id="prompter-viewport">
+                <button class="btn btn-ghost btn-sm" id="btn-exit-fs">Exit fullscreen</button>
                 <div class="focus-line" id="focus-line"></div>
                 <div class="prompter-text-wrapper" id="prompter-text-wrapper">
-                    <div class="prompter-placeholder">Load a script from the editor to begin</div>
+                    <div class="prompter-placeholder">Write or import a script in the editor to begin</div>
                 </div>
                 <div class="prompter-progress">
                     <div class="prompter-progress-bar" id="progress-bar"></div>
@@ -856,10 +892,10 @@ In summary..."></textarea>
                     <h3>Prompter Defaults</h3>
                     <div class="setting-row">
                         <div>
-                            <label>Default scroll speed</label>
-                            <div class="setting-desc">1 (slowest) to 100 (fastest)</div>
+                            <label>Default pace</label>
+                            <div class="setting-desc">Words per minute (60–260). Most people read aloud at 130–160.</div>
                         </div>
-                        <input type="number" class="input" style="width:80px;" id="set-default-speed" min="1" max="100" value="30">
+                        <input type="number" class="input" style="width:80px;" id="set-default-speed" min="60" max="260" value="140">
                     </div>
                     <div class="setting-row">
                         <div>
@@ -867,6 +903,13 @@ In summary..."></textarea>
                             <div class="setting-desc">Size in pixels (20–120)</div>
                         </div>
                         <input type="number" class="input" style="width:80px;" id="set-default-fontsize" min="20" max="120" value="48">
+                    </div>
+                    <div class="setting-row">
+                        <div>
+                            <label>Text width</label>
+                            <div class="setting-desc">Percent of the screen (30–100). Narrower keeps your eyes closer to the camera.</div>
+                        </div>
+                        <input type="number" class="input" style="width:80px;" id="set-width" min="30" max="100" value="70">
                     </div>
                     <div class="setting-row">
                         <div>
@@ -888,7 +931,7 @@ In summary..."></textarea>
                     <div class="setting-row">
                         <div>
                             <label>Auto-enable voice tracking</label>
-                            <div class="setting-desc">Automatically start voice tracking when playing</div>
+                            <div class="setting-desc">Follow your voice whenever you press play. Your browser may send microphone audio to its speech service (Google, Microsoft or Apple) to recognize words.</div>
                         </div>
                         <label class="toggle-switch"><input type="checkbox" id="set-auto-voice"><span class="toggle-slider"></span></label>
                     </div>
@@ -942,24 +985,27 @@ const state = {
     // Prompter
     isPlaying: false,
     scrollY: 0,
+    pos: 0,
+    totalWords: 0,
     fontSize: 48,
-    speed: 30,
+    textWidth: 70,
+    speed: 140,          // words per minute
     mirror: false,
     focusLineEnabled: true,
 
     // Voice
     voiceEnabled: false,
     voiceRecognition: null,
-    voiceTranscript: '',
-    lastMatchIndex: 0,
+    usedVoice: false,
     deviationCount: 0,
 
     // Session tracking
     sessionActive: false,
-    sessionStartTime: null,
     sessionElapsed: 0,
+    activeTime: 0,
+    wordsRead: 0,
+    liveWpm: 0,
     wpmSamples: [],
-    wordsSpoken: 0,
 
     // Recording
     isRecording: false,
@@ -1067,7 +1113,7 @@ function initNav() {
             btn.classList.add('active');
             $$('.page').forEach(p => p.classList.remove('active'));
             $(`#page-${page}`).classList.add('active');
-            if (page === 'analytics') renderAnalytics();
+            pageShown(page);
         });
     });
 }
@@ -1078,6 +1124,21 @@ function switchToPage(pageName) {
     });
     $$('.page').forEach(p => p.classList.remove('active'));
     $(`#page-${pageName}`).classList.add('active');
+    pageShown(pageName);
+}
+let loadedId = null;
+function pageShown(page) {
+    if (page !== 'prompter' && state.isPlaying) stopPlaying();
+    if (page !== 'prompter') cancelCountdown();
+    if (page === 'analytics') renderAnalytics();
+    if (page === 'prompter') {
+        // Always show what's in the editor; keep your place after an edit to the same script.
+        const text = $('#script-content').value;
+        if (text !== state.rawText || loadedId !== state.currentScriptId) {
+            loadIntoPrompter(text, loadedId !== null && loadedId === state.currentScriptId);
+            loadedId = state.currentScriptId;
+        } else relayout();
+    }
 }
 
 // ── SCRIPT EDITOR ─────────────────────────────────────────────
@@ -1085,10 +1146,11 @@ function initEditor() {
     const content = $('#script-content');
     const title = $('#script-title');
 
-    content.addEventListener('input', updateEditorStats);
-    title.addEventListener('input', updateEditorStats);
+    content.addEventListener('input', () => { updateEditorStats(); markDirty(); });
+    title.addEventListener('input', markDirty);
 
-    $('#btn-new-script').addEventListener('click', () => {
+    $('#btn-new-script').addEventListener('click', async () => {
+        await flushSave();
         state.currentScriptId = null;
         title.value = 'Untitled Script';
         content.value = '';
@@ -1096,13 +1158,14 @@ function initEditor() {
         renderScriptList();
     });
 
-    $('#btn-save-script').addEventListener('click', saveCurrentScript);
+    $('#btn-save-script').addEventListener('click', () => { if ($('#script-content').value.trim()) saveCurrentScript(); });
     $('#btn-delete-script').addEventListener('click', deleteCurrentScript);
 
     $('#file-upload').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         await handleFileImport(file);
+        e.target.value = '';
     });
 
     // Auto-sections button
@@ -1110,51 +1173,76 @@ function initEditor() {
         const content = $('#script-content');
         if (!content.value.trim()) return;
         content.value = autoDetectSections(content.value);
-        updateEditorStats();
+        updateEditorStats(); markDirty();
         $('#format-indicator').innerHTML = '<span class="format-badge">Sections detected</span>';
         setTimeout(() => { $('#format-indicator').innerHTML = ''; }, 3000);
     });
 
-    $('#btn-load-prompter').addEventListener('click', () => {
-        loadIntoPrompter(content.value);
+    $('#btn-load-prompter').addEventListener('click', async () => {
+        await flushSave();
         switchToPage('prompter');
     });
 }
 
 function updateEditorStats() {
     const text = $('#script-content').value;
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const words = countWords(text);
     const sections = (text.match(/^## .+/gm) || []).length;
-    const minutes = Math.floor(words / 150);
-    const seconds = Math.round((words / 150 - minutes) * 60);
-
     $('#stat-words').textContent = words;
-    $('#stat-time').textContent = `${minutes}:${seconds.toString().padStart(2,'0')}`;
+    $('#stat-time').textContent = fmtTime(words / state.speed * 60);
     $('#stat-sections').textContent = sections;
 }
 
+// Work is saved as you type, and before anything replaces the editor.
+let saveTimer = null;
+function markDirty() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 800);
+}
+async function flushSave() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer); saveTimer = null;
+    if ($('#script-content').value.trim() || state.currentScriptId) await saveCurrentScript();
+}
+window.addEventListener('pagehide', flushSave);
+function openScript(script) {
+    state.currentScriptId = script.id;
+    $('#script-title').value = script.title;
+    $('#script-content').value = script.content;
+    savePref('lastScript', script.id);
+    updateEditorStats(); renderScriptList();
+}
+
 async function saveCurrentScript() {
+    clearTimeout(saveTimer); saveTimer = null;
     const title = $('#script-title').value || 'Untitled';
     const content = $('#script-content').value;
-    const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+    const words = countWords(content);
+    const isNew = !state.currentScriptId;
+    if (isNew) state.currentScriptId = Date.now().toString();
 
     const script = {
-        id: state.currentScriptId || Date.now().toString(),
+        id: state.currentScriptId,
         title,
         content,
         words,
         updatedAt: Date.now()
     };
 
-    await dbPut(script);
-    state.currentScriptId = script.id;
-    await loadScripts();
-    renderScriptList();
+    try {
+        await dbPut(script);
+        savePref('lastScript', script.id);
+        await loadScripts(); renderScriptList();
+        $('#save-status').textContent = 'Saved';
+    } catch (e) {
+        $('#save-status').textContent = 'Not saved: this browser is blocking storage';
+    }
 }
 
 async function deleteCurrentScript() {
     if (!state.currentScriptId) return;
     if (!confirm('Delete this script?')) return;
+    clearTimeout(saveTimer); saveTimer = null;
     await dbDelete(state.currentScriptId);
     state.currentScriptId = null;
     $('#script-title').value = 'Untitled Script';
@@ -1185,14 +1273,10 @@ function renderScriptList() {
     }).join('');
 
     list.querySelectorAll('.script-item').forEach(item => {
-        item.addEventListener('click', () => {
+        item.addEventListener('click', async () => {
+            await flushSave();
             const script = state.scripts.find(s => s.id === item.dataset.id);
-            if (!script) return;
-            state.currentScriptId = script.id;
-            $('#script-title').value = script.title;
-            $('#script-content').value = script.content;
-            updateEditorStats();
-            renderScriptList();
+            if (script) openScript(script);
         });
     });
 }
@@ -1211,43 +1295,19 @@ async function parseDocxFile(arrayBuffer) {
     if (!docXmlFile) throw new Error('Invalid .docx file');
     const docXml = await docXmlFile.async('string');
 
+    const doc = new DOMParser().parseFromString(docXml, 'application/xml');
     const paragraphs = [];
-    const paraRegex = /<w:p[\s>][\s\S]*?<\/w:p>/g;
-    let match;
-
-    while ((match = paraRegex.exec(docXml)) !== null) {
-        const paraXml = match[0];
-
-        // Detect heading style
-        const styleMatch = paraXml.match(/<w:pStyle\s+w:val="([^"]+)"/);
-        const style = styleMatch ? styleMatch[1] : '';
-
-        // Detect bold run properties on all runs (for bold-only headings)
-        const hasBoldRun = /<w:rPr>[\s\S]*?<w:b[\s/>][\s\S]*?<\/w:rPr>/.test(paraXml);
-
-        // Extract text from runs
-        const textParts = [];
-        const textRegex = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g;
-        let textMatch;
-        while ((textMatch = textRegex.exec(paraXml)) !== null) {
-            textParts.push(textMatch[1]);
+    for (const p of doc.getElementsByTagName('w:p')) {
+        const style = p.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val') || '';
+        let text = '';
+        for (const el of p.getElementsByTagName('*')) {
+            if (el.nodeName === 'w:t') text += el.textContent;
+            else if (el.nodeName === 'w:tab' && el.parentNode.nodeName === 'w:r') text += ' ';
+            else if (el.nodeName === 'w:br' || el.nodeName === 'w:cr') text += '\n';
         }
-        const text = textParts.join('');
-
-        if (!text.trim()) {
-            paragraphs.push('');
-            continue;
-        }
-
-        // Convert headings to ## sections
-        const isHeading = /^(Heading|heading|Title|Subtitle|TOCHeading|ListHeading)/i.test(style);
-        const isTitleStyle = /^(Title|Subtitle)$/i.test(style);
-
-        if (isHeading || isTitleStyle) {
-            paragraphs.push(`## ${text.trim()}`);
-        } else {
-            paragraphs.push(text.trim());
-        }
+        text = text.trim();
+        if (text && /^(Heading|Title|Subtitle)/i.test(style)) text = '## ' + text.replace(/\s+/g, ' ');
+        paragraphs.push(text);
     }
 
     // Clean up consecutive blank lines
@@ -1256,39 +1316,55 @@ async function parseDocxFile(arrayBuffer) {
 
 function parseHtmlContent(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    const lines = [];
-
-    function walk(node) {
+    doc.querySelectorAll('script,style,head').forEach(n => n.remove());
+    const BLOCK = /^(P|LI|DIV|SECTION|ARTICLE|MAIN|UL|OL|BLOCKQUOTE|TABLE|TR|H[1-6])$/;
+    let out = '';
+    (function walk(node) {
         for (const child of node.childNodes) {
-            if (child.nodeType === 3) { // text node
-                const text = child.textContent.trim();
-                if (text) lines.push(text);
-            } else if (child.nodeType === 1) { // element
-                const tag = child.tagName.toLowerCase();
-                const text = child.textContent.trim();
-                if (!text) continue;
-
-                if (/^h[1-6]$/.test(tag)) {
-                    lines.push(`## ${text}`);
-                } else if (['p', 'li'].includes(tag)) {
-                    lines.push(text);
-                } else if (['ul', 'ol', 'div', 'section', 'article', 'main', 'body'].includes(tag)) {
-                    walk(child);
-                } else if (tag === 'blockquote') {
-                    lines.push(text);
-                } else if (tag === 'br') {
-                    lines.push('');
-                } else if (['span', 'strong', 'em', 'b', 'i', 'a'].includes(tag)) {
-                    // inline elements — skip, handled by parent
-                } else {
-                    walk(child);
-                }
+            if (child.nodeType === 3) { out += child.textContent.replace(/\s+/g, ' '); continue; }
+            if (child.nodeType !== 1) continue;
+            const tag = child.tagName;
+            if (tag === 'BR') { out += '\n'; continue; }
+            if (/^H[1-6]$/.test(tag)) {
+                const h = child.textContent.replace(/\s+/g, ' ').trim();
+                if (h) out += `\n\n## ${h}\n`;
+                continue;
             }
+            const block = BLOCK.test(tag);
+            if (block) out += '\n';
+            walk(child);
+            if (block) out += '\n';
         }
-    }
+    })(doc.body);
+    return out.split('\n').map(l => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
-    walk(doc.body);
-    return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+// Plain text from RTF: skip the font/colour/picture tables, keep text and paragraph breaks.
+function parseRtf(rtf) {
+    const skip = /^(fonttbl|colortbl|stylesheet|info|pict|header|footer|generator|expandedcolortbl|listtable|listoverridetable)$/;
+    const cp1252 = new TextDecoder('windows-1252');
+    let out = '', stack = [], hide = false, eat = 0;
+    const re = /\\u(-?\d+) ?|\\'([0-9a-f]{2})|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n])/gi;
+    for (let m; (m = re.exec(rtf));) {
+        if (m[6] === '{') stack.push(hide);
+        else if (m[6] === '}') hide = stack.pop() || false;
+        else if (m[3]) {
+            if (skip.test(m[3])) hide = true;
+            else if (!hide && /^(par|line)$/.test(m[3])) out += '\n';
+            else if (!hide && m[3] === 'tab') out += ' ';
+        }
+        else if (m[5]) {
+            if (m[5] === '*') hide = true;
+            else if (!hide && /[\r\n]/.test(m[5])) out += '\n';
+            else if (!hide && m[5] === '~') out += ' ';
+            else if (!hide && /[\\{}]/.test(m[5])) out += m[5];
+        }
+        else if (hide) continue;
+        else if (m[1]) { out += String.fromCharCode((+m[1] + 65536) % 65536); eat = 1; }
+        else if (m[2]) { if (eat) eat = 0; else out += cp1252.decode(new Uint8Array([parseInt(m[2], 16)])); }
+        else if (m[7]) { if (eat && m[7] === '?') eat = 0; else { eat = 0; out += m[7]; } }
+    }
+    return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function autoDetectSections(text) {
@@ -1353,30 +1429,23 @@ async function handleFileImport(file) {
     const content = $('#script-content');
     const title = $('#script-title');
 
+    await flushSave();
+    let text;
+    try {
+        if (ext === 'docx') text = await parseDocxFile(await file.arrayBuffer());
+        else if (ext === 'html' || ext === 'htm') text = parseHtmlContent(await file.text());
+        else if (ext === 'rtf') text = parseRtf(await file.text());
+        else if (ext === 'txt' || ext === 'md') text = await file.text();
+        else throw new Error('Use .docx, .txt, .md, .rtf or .html. Save older .doc files as .docx first.');
+    } catch (e) {
+        alert('Could not import that file. ' + e.message);
+        return;
+    }
+    content.value = text;
     title.value = file.name.replace(/\.[^/.]+$/, '');
     state.currentScriptId = null;
-
-    let formatLabel = '';
-
-    if (ext === 'docx') {
-        try {
-            const buffer = await file.arrayBuffer();
-            const text = await parseDocxFile(buffer);
-            content.value = text;
-            formatLabel = 'DOCX';
-        } catch (e) {
-            alert('Could not parse .docx file: ' + e.message);
-            return;
-        }
-    } else if (ext === 'html' || ext === 'htm') {
-        const html = await file.text();
-        content.value = parseHtmlContent(html);
-        formatLabel = 'HTML';
-    } else {
-        // Plain text / markdown
-        content.value = await file.text();
-        formatLabel = ext.toUpperCase();
-    }
+    markDirty();
+    const formatLabel = ext.toUpperCase();
 
     // Show format badge
     const indicator = $('#format-indicator');
@@ -1415,18 +1484,14 @@ function initDragDrop() {
         dragCounter = 0;
         dropZone.classList.remove('drag-over');
 
-        // Check for files first
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            const file = e.dataTransfer.files[0];
-            const ext = file.name.split('.').pop().toLowerCase();
-            if (['docx', 'txt', 'md', 'rtf', 'html', 'htm'].includes(ext)) {
-                await handleFileImport(file);
-                return;
-            }
+            return handleFileImport(e.dataTransfer.files[0]);
         }
 
         // Check for HTML content (Google Docs drag, rich text paste)
         const html = e.dataTransfer.getData('text/html');
+        const plain = e.dataTransfer.getData('text/plain');
+        await flushSave();
         if (html && html.length > 20) {
             const parsed = parseHtmlContent(html);
             if (parsed.trim()) {
@@ -1435,20 +1500,20 @@ function initDragDrop() {
                 state.currentScriptId = null;
                 $('#script-title').value = 'Imported Content';
                 $('#format-indicator').innerHTML = '<span class="format-badge">Imported: Google Docs / HTML</span>';
-                updateEditorStats();
+                updateEditorStats(); markDirty();
                 return;
             }
         }
 
         // Fallback: plain text
-        const text = e.dataTransfer.getData('text/plain');
+        const text = plain;
         if (text) {
             const content = $('#script-content');
             content.value = text;
             state.currentScriptId = null;
             $('#script-title').value = 'Imported Content';
             $('#format-indicator').innerHTML = '<span class="format-badge">Imported: Text</span>';
-            updateEditorStats();
+            updateEditorStats(); markDirty();
         }
     });
 
@@ -1470,382 +1535,454 @@ function initDragDrop() {
                     const before = content.value.substring(0, start);
                     const after = content.value.substring(content.selectionEnd);
                     content.value = before + parsed + after;
+                    content.selectionStart = content.selectionEnd = start + parsed.length;
                 }
-                updateEditorStats();
+                updateEditorStats(); markDirty();
             }
         }
     });
 }
 
 // ── PROMPTER ENGINE ───────────────────────────────────────────
-function loadIntoPrompter(text) {
-    state.rawText = text;
+// Reading position is a word number (state.pos), not a pixel offset. Pace is
+// real words per minute, and font size or window changes keep your place.
+const FOCUS = 0.35;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const fmtTime = (sec) => {
+    sec = Math.max(0, Math.round(sec));
+    return `${Math.floor(sec / 60)}:${(sec % 60).toString().padStart(2, '0')}`;
+};
+// Spoken words only: section headings and [bracketed cues] are not read aloud.
+function countWords(text) {
+    const t = text.replace(/^\s*## .*$/gm, ' ').replace(/\[[^\]\n]*\]/g, ' ');
+    return (t.match(/\S+/g) || []).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+}
+const normTokens = (w) => w.toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+let wordEls = [], rows = [], tokens = [], readMark = 0;
+
+function loadIntoPrompter(text, keepPlace = false) {
     const wrapper = $('#prompter-text-wrapper');
+    const oldPos = state.pos;
+    if (state.isPlaying) stopPlaying();
+    if (!keepPlace) endSession();
+    state.rawText = text;
+    state.prompterLines = []; state.prompterSections = [];
+    wordEls = []; rows = []; tokens = []; readMark = 0;
+    state.pos = 0;
 
     if (!text.trim()) {
-        wrapper.innerHTML = '<div class="prompter-placeholder">Load a script from the editor to begin</div>';
-        state.prompterLines = [];
-        state.prompterSections = [];
+        wrapper.innerHTML = '<div class="prompter-placeholder">Write or import a script in the editor to begin</div>';
+        state.scrollY = 0; state.totalWords = 0;
+        updatePrompterPosition(); renderSectionPanel(); updateReadouts();
         return;
     }
 
-    const rawLines = text.split('\n');
-    state.prompterLines = [];
-    state.prompterSections = [];
-
-    let lineIdx = 0;
-    rawLines.forEach(raw => {
-        const trimmed = raw.trim();
-        if (trimmed.startsWith('## ')) {
-            const sectionName = trimmed.replace(/^## /, '');
-            state.prompterSections.push({ name: sectionName, lineIndex: lineIdx });
-            state.prompterLines.push({ type: 'section', text: sectionName });
-        } else if (trimmed === '') {
+    let n = 0;
+    const html = text.split('\n').map((raw, i) => {
+        const line = raw.trim();
+        if (line.startsWith('## ')) {
+            const name = line.slice(3).trim();
+            state.prompterSections.push({ name, lineIndex: i, word: n });
+            state.prompterLines.push({ type: 'section', text: name });
+            return `<div class="prompter-line section-marker" data-line="${i}">${escHtml(name)}</div>`;
+        }
+        if (!line) {
             state.prompterLines.push({ type: 'blank', text: '' });
-        } else {
-            state.prompterLines.push({ type: 'text', text: trimmed });
+            return `<div class="prompter-line blank" data-line="${i}"></div>`;
         }
-        lineIdx++;
-    });
-
-    wrapper.innerHTML = state.prompterLines.map((line, i) => {
-        if (line.type === 'section') {
-            return `<div class="prompter-line section-marker" data-line="${i}">${escHtml(line.text)}</div>`;
-        } else if (line.type === 'blank') {
-            return `<div class="prompter-line" data-line="${i}" style="height:0.5em;"></div>`;
-        } else {
-            return `<div class="prompter-line" data-line="${i}">${escHtml(line.text)}</div>`;
-        }
+        state.prompterLines.push({ type: 'text', text: line });
+        const inner = line.split(/(\[[^\]]*\])/).map(part => {
+            if (/^\[[^\]]*\]$/.test(part)) return `<span class="cue">${escHtml(part)}</span>`;
+            return part.replace(/\S+|\s+/g, m => {
+                if (/^\s/.test(m)) return ' ';
+                if (!/[\p{L}\p{N}]/u.test(m)) return escHtml(m);
+                for (const t of normTokens(m)) tokens.push({ t, w: n });
+                n++;
+                return `<span class="w">${escHtml(m)}</span>`;
+            });
+        }).join('');
+        return `<div class="prompter-line" data-line="${i}">${inner}</div>`;
     }).join('');
-
-    // Apply font size
-    wrapper.querySelectorAll('.prompter-line:not(.section-marker)').forEach(el => {
-        el.style.fontSize = state.fontSize + 'px';
-    });
-
-    // Build section jump panel
+    wrapper.innerHTML = html;
+    wordEls = [...wrapper.querySelectorAll('.w')];
+    state.totalWords = wordEls.length;
+    if (keepPlace) state.pos = clamp(oldPos, 0, state.totalWords);
+    applyFont(state.fontSize);
     renderSectionPanel();
+    updateReadouts();
+}
 
-    // Reset scroll
-    state.scrollY = 0;
-    wrapper.style.transform = `translateY(0px)`;
-    updateProgress();
+// Group words into the visual rows they wrapped onto.
+function layoutRows() {
+    rows = [];
+    wordEls.forEach((el, i) => {
+        const y = el.offsetTop + el.offsetHeight / 2;
+        const last = rows[rows.length - 1];
+        if (last && Math.abs(last.y - y) < el.offsetHeight * 0.5) last.count++;
+        else rows.push({ y, first: i, count: 1 });
+    });
+}
+function yForPos(pos) {
+    if (!rows.length) return 0;
+    let lo = 0, hi = rows.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rows[m].first <= pos) lo = m; else hi = m - 1; }
+    const r = rows[lo], next = rows[lo + 1];
+    return next ? r.y + (next.y - r.y) * clamp((pos - r.first) / r.count, 0, 1) : r.y;
+}
+function posForY(y) {
+    if (!rows.length || y <= rows[0].y) return 0;
+    for (let i = 0; i < rows.length - 1; i++) {
+        if (y < rows[i + 1].y) return rows[i].first + rows[i].count * (y - rows[i].y) / (rows[i + 1].y - rows[i].y);
+    }
+    return rows[rows.length - 1].first;
+}
+const targetScroll = () => $('#prompter-viewport').clientHeight * FOCUS - yForPos(state.pos);
+function snapScroll() {
+    state.scrollY = targetScroll();
+    updatePrompterPosition(); updateProgress(); markRead();
+}
+function relayout() {
+    if (!$('#page-prompter').classList.contains('active')) return;
+    layoutRows(); snapScroll();
+}
+function applyFont(px) {
+    state.fontSize = clamp(Math.round(px) || 48, 20, 120);
+    $('#prompter-text-wrapper').style.setProperty('--prompt-size', state.fontSize + 'px');
+    if (document.activeElement !== $('#ctrl-fontsize')) $('#ctrl-fontsize').value = state.fontSize;
+    relayout(); sendState();
+}
+function applyWidth(pct) {
+    state.textWidth = clamp(Math.round(pct) || 70, 30, 100);
+    $('#prompter-text-wrapper').style.setProperty('--prompt-width', state.textWidth + '%');
+    relayout();
+}
+function applyPace(wpm) {
+    state.speed = clamp(Math.round(wpm) || 140, 60, 260);
+    $('#ctrl-speed').value = state.speed;
+    $('#speed-display').textContent = state.speed;
+    updateReadouts(); sendState();
+}
+function applyMirror(on) {
+    state.mirror = on; $('#ctrl-mirror').checked = on;
+    updatePrompterPosition();
+}
 
-    // Update remaining time
-    const words = text.trim().split(/\s+/).length;
-    const mins = Math.floor(words / 150);
-    const secs = Math.round((words / 150 - mins) * 60);
-    $('#info-remaining').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+// Every deliberate move (section, drag, remote) goes through here.
+function moveTo(pos) {
+    state.pos = clamp(pos, 0, state.totalWords);
+    voice.target = state.pos; voice.cursor = null; voice.misses = 0;
+    snapScroll(); updateReadouts(); sendState();
+}
+function moveRows(n) {
+    if (!rows.length) return;
+    let i = rows.findIndex(r => state.pos < r.first + r.count);
+    if (i < 0) i = rows.length - 1;
+    moveTo(rows[clamp(i + n, 0, rows.length - 1)].first);
+}
+function currentSection() {
+    let cur = -1;
+    state.prompterSections.forEach((s, i) => { if (s.word <= state.pos + 0.01) cur = i; });
+    return cur;
+}
+function jumpToSection(i) { const s = state.prompterSections[i]; if (s) moveTo(s.word); }
+function stepSection(dir) {
+    if (!state.prompterSections.length) return moveRows(dir * 4);
+    const cur = currentSection();
+    if (dir > 0) return jumpToSection(cur + 1);
+    // Back: to the top of this section first, then to the one before.
+    const s = state.prompterSections[cur];
+    if (s && state.pos - s.word > 4) moveTo(s.word);
+    else if (cur > 0) jumpToSection(cur - 1);
+    else moveTo(0);
 }
 
 function renderSectionPanel() {
     const panel = $('#section-jump-panel');
-    if (state.prompterSections.length === 0) {
+    if (!state.prompterSections.length) {
         panel.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px;">No sections found</div>';
         return;
     }
     panel.innerHTML = state.prompterSections.map((s, i) =>
-        `<div class="section-jump-item" data-index="${i}">${escHtml(s.name)}</div>`
-    ).join('');
-
-    panel.querySelectorAll('.section-jump-item').forEach(item => {
-        item.addEventListener('click', () => {
-            const idx = parseInt(item.dataset.index);
-            jumpToSection(idx);
-        });
-    });
-}
-
-function jumpToSection(sectionIdx) {
-    const section = state.prompterSections[sectionIdx];
-    if (!section) return;
-    const lineEl = $(`[data-line="${section.lineIndex}"]`);
-    if (!lineEl) return;
-
-    const viewport = $('#prompter-viewport');
-    const focusY = viewport.clientHeight * 0.35;
-    state.scrollY = -(lineEl.offsetTop - focusY);
-    updatePrompterPosition();
-    updateProgress();
+        `<div class="section-jump-item" data-index="${i}">${escHtml(s.name)}</div>`).join('');
+    panel.querySelectorAll('.section-jump-item').forEach(item =>
+        item.addEventListener('click', () => jumpToSection(+item.dataset.index)));
 }
 
 function updatePrompterPosition() {
-    const wrapper = $('#prompter-text-wrapper');
-    let tx = '-50%';
-    if (state.mirror) {
-        wrapper.style.transform = `translateX(-50%) scaleX(-1) translateY(${state.scrollY}px)`;
-    } else {
-        wrapper.style.transform = `translateX(-50%) translateY(${state.scrollY}px)`;
-    }
+    $('#prompter-text-wrapper').style.transform =
+        `translateX(-50%)${state.mirror ? ' scaleX(-1)' : ''} translateY(${state.scrollY}px)`;
 }
-
 function updateProgress() {
-    const wrapper = $('#prompter-text-wrapper');
-    const viewport = $('#prompter-viewport');
-    const maxScroll = wrapper.scrollHeight - viewport.clientHeight * 0.35;
-    const progress = maxScroll > 0 ? Math.min(100, Math.max(0, (-state.scrollY / maxScroll) * 100)) : 0;
-    $('#progress-bar').style.width = progress + '%';
+    $('#progress-bar').style.width = (state.totalWords ? 100 * state.pos / state.totalWords : 0) + '%';
+}
+// While the script follows your voice, dim the words you have already said.
+function markRead() {
+    const upTo = voice.on ? Math.floor(state.pos) : 0;
+    while (readMark < upTo) wordEls[readMark++]?.classList.add('read');
+    while (readMark > upTo) wordEls[--readMark]?.classList.remove('read');
+}
+function updateReadouts() {
+    $('#info-elapsed').textContent = fmtTime(state.sessionElapsed);
+    $('#info-remaining').textContent = state.totalWords
+        ? fmtTime((state.totalWords - state.pos) / (state.liveWpm || state.speed) * 60) : '--:--';
+    $('#info-wpm').textContent = state.liveWpm || '--';
+    const cur = currentSection();
+    $$('.section-jump-item').forEach((el, i) => el.classList.toggle('current', i === cur));
 }
 
-// Animation loop
-function animate(timestamp) {
+function animate(ts) {
     if (!state.isPlaying) return;
+    const dt = state.lastTimestamp === null ? 0 : Math.min(ts - state.lastTimestamp, 250) / 1000;
+    state.lastTimestamp = ts;
+    const before = state.pos;
+    if (voice.on) state.pos += (voice.target - state.pos) * (1 - Math.exp(-dt / 0.35));
+    else state.pos += state.speed / 60 * dt;
+    state.pos = clamp(state.pos, 0, state.totalWords);
+    state.activeTime += dt;
+    state.wordsRead += Math.max(0, state.pos - before);
+    // Ease the page so short lines don't make it lurch.
+    state.scrollY += (targetScroll() - state.scrollY) * (1 - Math.exp(-dt / 0.45));
+    updatePrompterPosition(); updateProgress(); markRead();
 
-    if (state.lastTimestamp === null) state.lastTimestamp = timestamp;
-    const dt = timestamp - state.lastTimestamp;
-    state.lastTimestamp = timestamp;
-
-    const speed = state.speed / 10;
-    state.scrollY -= speed * (dt / 16.67);
-
-    const wrapper = $('#prompter-text-wrapper');
-    const maxScroll = -(wrapper.scrollHeight);
-    if (state.scrollY < maxScroll) {
-        state.scrollY = maxScroll;
-        stopPlaying();
-        endSession();
+    if (state.totalWords && state.pos >= state.totalWords - (voice.on ? 0.3 : 0)) {
+        state.pos = state.totalWords;
+        updateProgress(); stopPlaying(); endSession();   // recording keeps running until you stop it
         return;
     }
-
-    updatePrompterPosition();
-    updateProgress();
     state.animFrameId = requestAnimationFrame(animate);
 }
 
 function startPlaying() {
+    if (state.isPlaying || !state.totalWords) return;
+    if (state.pos >= state.totalWords) moveTo(0);
     state.isPlaying = true;
     state.lastTimestamp = null;
-    $('#btn-play-pause').textContent = 'Pause';
-    $('#btn-play-pause').classList.remove('btn-blue');
-    $('#btn-play-pause').classList.add('btn-gold');
-    state.animFrameId = requestAnimationFrame(animate);
-
+    const b = $('#btn-play-pause');
+    b.textContent = 'Pause'; b.classList.replace('btn-blue', 'btn-gold');
     if (!state.sessionActive) startSession();
+    if ($('#ctrl-voice').checked) startVoice();
+    state.animFrameId = requestAnimationFrame(animate);
+    keepAwake(true); sendState();
 }
-
 function stopPlaying() {
     state.isPlaying = false;
     if (state.animFrameId) cancelAnimationFrame(state.animFrameId);
     state.animFrameId = null;
-    $('#btn-play-pause').textContent = 'Play';
-    $('#btn-play-pause').classList.remove('btn-gold');
-    $('#btn-play-pause').classList.add('btn-blue');
+    const b = $('#btn-play-pause');
+    b.textContent = 'Play'; b.classList.replace('btn-gold', 'btn-blue');
+    keepAwake(false); updateReadouts(); sendState();
 }
-
 function togglePlay() {
-    if (state.isPlaying) stopPlaying();
-    else startPlaying();
+    if (cancelCountdown()) return;
+    if (state.isPlaying) stopPlaying(); else startPlaying();
+}
+function resetPrompter() {
+    cancelCountdown(); stopPlaying(); endSession(); stopRecording(); moveTo(0);
 }
 
-function resetPrompter() {
-    stopPlaying();
-    state.scrollY = 0;
-    updatePrompterPosition();
-    updateProgress();
-    endSession();
+// Stop phones, tablets and laptops from sleeping mid-script.
+let wakeLock = null;
+async function keepAwake(on) {
+    try {
+        if (on && 'wakeLock' in navigator && !wakeLock) {
+            const lock = await navigator.wakeLock.request('screen');
+            if (!state.isPlaying) return lock.release();
+            wakeLock = lock;
+            lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        } else if (!on && wakeLock) { const l = wakeLock; wakeLock = null; await l.release(); }
+    } catch (e) { /* not available here */ }
 }
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.isPlaying) keepAwake(true);
+});
 
 // ── COUNTDOWN ─────────────────────────────────────────────────
-function startCountdown() {
-    const overlay = $('#countdown-overlay');
-    const numEl = $('#countdown-number');
-    overlay.classList.add('active');
-
-    let count = state.countdownDuration;
-    numEl.textContent = count;
-
-    // Audio cue via Web Audio
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function beep(freq, dur) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+let countdownTimer = null, audioCtx = null;
+function beep(freq, dur) {
+    try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.frequency.value = freq;
-        gain.gain.value = 0.15;
+        osc.frequency.value = freq; gain.gain.value = 0.15;
         osc.start(); osc.stop(audioCtx.currentTime + dur);
-    }
-    beep(440, 0.1);
-
-    const interval = setInterval(() => {
+    } catch (e) { /* no audio */ }
+}
+function cancelCountdown() {
+    if (!countdownTimer) return false;
+    clearInterval(countdownTimer); countdownTimer = null;
+    $('#countdown-overlay').classList.remove('active');
+    return true;
+}
+function startCountdown() {
+    if (countdownTimer || state.isPlaying || !state.totalWords) return;
+    const numEl = $('#countdown-number');
+    const show = (txt) => {
+        numEl.textContent = txt; numEl.style.animation = 'none';
+        void numEl.offsetWidth; numEl.style.animation = 'countdown-pop 0.5s ease';
+    };
+    $('#countdown-overlay').classList.add('active');
+    let count = state.countdownDuration;
+    show(count); beep(440, 0.1);
+    countdownTimer = setInterval(() => {
         count--;
-        if (count > 0) {
-            numEl.textContent = count;
-            numEl.style.animation = 'none';
-            void numEl.offsetWidth;
-            numEl.style.animation = 'countdown-pop 0.5s ease';
-            beep(440, 0.1);
-        } else if (count === 0) {
-            numEl.textContent = 'GO';
-            numEl.style.animation = 'none';
-            void numEl.offsetWidth;
-            numEl.style.animation = 'countdown-pop 0.5s ease';
-            beep(880, 0.2);
-        } else {
-            clearInterval(interval);
-            overlay.classList.remove('active');
-            startPlaying();
-        }
+        if (count > 0) { show(count); beep(440, 0.1); }
+        else if (count === 0) { show('GO'); beep(880, 0.2); }
+        else { cancelCountdown(); startPlaying(); }
     }, 1000);
 }
 
 // ── SESSION TRACKING ──────────────────────────────────────────
 let sessionTimer = null;
-
 function startSession() {
-    state.sessionActive = true;
-    state.sessionStartTime = Date.now();
-    state.sessionElapsed = 0;
-    state.wpmSamples = [];
-    state.wordsSpoken = 0;
-    state.deviationCount = 0;
-
+    Object.assign(state, { sessionActive: true, sessionElapsed: 0, activeTime: 0, wordsRead: 0,
+        wpmSamples: [], deviationCount: 0, usedVoice: false, liveWpm: 0 });
+    const history = [];
     sessionTimer = setInterval(() => {
-        state.sessionElapsed = Math.floor((Date.now() - state.sessionStartTime) / 1000);
-        const m = Math.floor(state.sessionElapsed / 60);
-        const s = state.sessionElapsed % 60;
-        $('#info-elapsed').textContent = `${m}:${s.toString().padStart(2, '0')}`;
-
-        // Estimate WPM based on scroll progress
-        const totalWords = state.rawText.trim() ? state.rawText.trim().split(/\s+/).length : 0;
-        const wrapper = $('#prompter-text-wrapper');
-        const viewport = $('#prompter-viewport');
-        const maxScroll = wrapper.scrollHeight - viewport.clientHeight * 0.35;
-        const progress = maxScroll > 0 ? Math.max(0, -state.scrollY / maxScroll) : 0;
-        const wordsRead = Math.round(totalWords * progress);
-        const minutesElapsed = state.sessionElapsed / 60;
-        const wpm = minutesElapsed > 0.1 ? Math.round(wordsRead / minutesElapsed) : 0;
-
-        $('#info-wpm').textContent = wpm || '--';
-        if (wpm > 0) state.wpmSamples.push({ time: state.sessionElapsed, wpm });
-
-        // Update remaining
-        const wordsLeft = totalWords - wordsRead;
-        const remainMin = wpm > 0 ? Math.floor(wordsLeft / wpm) : 0;
-        const remainSec = wpm > 0 ? Math.round(((wordsLeft / wpm) - remainMin) * 60) : 0;
-        if (wpm > 0) {
-            $('#info-remaining').textContent = `${remainMin}:${remainSec.toString().padStart(2, '0')}`;
+        if (!state.isPlaying) return;               // paused time doesn't count against your pace
+        state.sessionElapsed = Math.floor(state.activeTime);
+        history.push([state.activeTime, state.wordsRead]);
+        if (history.length > 13) history.shift();   // pace over the last ~12 seconds
+        const [t0, w0] = history[0], [t1, w1] = history[history.length - 1];
+        if (t1 - t0 >= 4) {
+            state.liveWpm = Math.round((w1 - w0) / (t1 - t0) * 60);
+            state.wpmSamples.push({ time: state.sessionElapsed, wpm: state.liveWpm });
         }
+        updateReadouts(); sendState();
     }, 1000);
 }
-
 function endSession() {
     if (!state.sessionActive) return;
     state.sessionActive = false;
-    if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
+    state.sessionElapsed = Math.floor(state.activeTime);
+    clearInterval(sessionTimer); sessionTimer = null;
+    state.liveWpm = 0;
     stopVoice();
-    stopRecording();
 }
+const averageWpm = () => state.activeTime > 1 ? Math.round(state.wordsRead / state.activeTime * 60) : 0;
 
 // ── VOICE TRACKING ────────────────────────────────────────────
+// Lines up the last few words heard with the script near your place. The script
+// moves only when you speak, waits when you pause, and picks you up if you skip.
+const voice = { on: false, target: 0, cursor: null, finals: [], heard: 0, matchedAt: 0, misses: 0, off: false, fails: 0 };
+
+function setVoiceStatus(text, live) {
+    $('#voice-status').textContent = text;
+    $('#voice-dot').classList.toggle('active', !!live);
+}
+function setBadge(text, cls) {
+    const b = $('#deviation-badge');
+    b.textContent = text; b.className = 'deviation-badge' + (cls ? ' ' + cls : '');
+    b.style.display = text ? '' : 'none';
+}
 function initVoice() {
-    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-        $('#ctrl-voice').disabled = true;
-        $('#voice-status').textContent = 'Not supported';
+    setBadge('');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+        $('#ctrl-voice').disabled = true; $('#ctrl-voice').checked = false;
+        setVoiceStatus('Voice needs Chrome, Edge or Safari');
         return;
     }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    state.voiceRecognition = new SpeechRecognition();
-    state.voiceRecognition.continuous = true;
-    state.voiceRecognition.interimResults = true;
-    state.voiceRecognition.lang = 'en-US';
-
-    state.voiceRecognition.onresult = (event) => {
-        let transcript = '';
+    const rec = state.voiceRecognition = new SR();
+    rec.continuous = true; rec.interimResults = true; rec.lang = 'en-US';
+    rec.onresult = (event) => {
+        voice.fails = 0;
+        let interim = [];
         for (let i = event.resultIndex; i < event.results.length; i++) {
-            transcript += event.results[i][0].transcript;
+            const words = normTokens(event.results[i][0].transcript);
+            if (event.results[i].isFinal) { voice.finals.push(...words); voice.heard += words.length; }
+            else interim.push(...words);
         }
-        state.voiceTranscript = transcript.toLowerCase().trim();
-        processVoiceTracking();
+        voice.finals = voice.finals.slice(-12);
+        if (state.isPlaying) followVoice([...voice.finals, ...interim].slice(-8), voice.heard + interim.length);
     };
-
-    state.voiceRecognition.onend = () => {
-        if (state.voiceEnabled) {
-            try { state.voiceRecognition.start(); } catch(e) {}
-        }
+    rec.onend = () => {
+        if (!voice.on) return;
+        if (++voice.fails > 6) return voiceFailed('Voice lost');
+        setTimeout(() => { if (voice.on) try { rec.start(); } catch (e) {} }, 150);
     };
-
-    state.voiceRecognition.onerror = (e) => {
-        if (e.error === 'no-speech' || e.error === 'aborted') return;
-        console.warn('Voice error:', e.error);
+    rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') voiceFailed('Microphone blocked');
+        else if (e.error === 'audio-capture') voiceFailed('No microphone found');
+        else if (e.error === 'network') voiceFailed('Voice needs internet');
+        else if (e.error === 'no-speech') voice.fails = 0;
     };
 }
-
+// Never leave a speaker stranded: if voice drops, carry on at the set pace.
+function voiceFailed(why) {
+    stopVoice();
+    $('#ctrl-voice').checked = false;
+    setVoiceStatus(why + ', using set pace');
+}
 function startVoice() {
-    if (!state.voiceRecognition) return;
-    state.voiceEnabled = true;
-    try { state.voiceRecognition.start(); } catch(e) {}
-    $('#voice-dot').classList.add('active');
-    $('#voice-status').textContent = 'Listening';
-    state.lastMatchIndex = 0;
+    if (!state.voiceRecognition || voice.on) return;
+    Object.assign(voice, { on: true, target: state.pos, cursor: null, finals: [], heard: 0, matchedAt: 0, misses: 0, off: false, fails: 0 });
+    state.usedVoice = true;
+    try { state.voiceRecognition.start(); } catch (e) {}
+    setVoiceStatus('Listening', true); setBadge('On Script');
 }
-
 function stopVoice() {
-    if (!state.voiceRecognition) return;
-    state.voiceEnabled = false;
-    try { state.voiceRecognition.stop(); } catch(e) {}
-    $('#voice-dot').classList.remove('active');
-    $('#voice-status').textContent = 'Voice off';
+    if (!voice.on) return;
+    voice.on = false;
+    try { state.voiceRecognition.stop(); } catch (e) {}
+    setVoiceStatus('Voice off'); setBadge(''); markRead();
 }
-
-function processVoiceTracking() {
-    if (!state.voiceTranscript || !state.rawText) return;
-
-    const scriptWords = state.rawText.toLowerCase().replace(/## .+/gm, '').split(/\s+/).filter(Boolean);
-    const spokenWords = state.voiceTranscript.split(/\s+/).filter(Boolean);
-
-    if (spokenWords.length === 0) return;
-
-    // Find where the spoken words match in the script
-    const lastFew = spokenWords.slice(-5);
-    let bestMatch = -1;
-    let bestScore = 0;
-
-    for (let i = Math.max(0, state.lastMatchIndex - 20); i < scriptWords.length - lastFew.length + 1; i++) {
-        let score = 0;
-        for (let j = 0; j < lastFew.length; j++) {
-            if (scriptWords[i + j] && lastFew[j] &&
-                (scriptWords[i + j] === lastFew[j] ||
-                 scriptWords[i + j].includes(lastFew[j]) ||
-                 lastFew[j].includes(scriptWords[i + j]))) {
-                score++;
+function similar(a, b) {
+    if (a === b) return a.length > 3 ? 2 : 1.3;
+    if (a.length < 4 || b.length < 4) return -1;
+    if (a.startsWith(b) || b.startsWith(a)) return 1.5;
+    if (Math.abs(a.length - b.length) > 1) return -1;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;       // one letter different
+    const ra = a.slice(i), rb = b.slice(i);
+    return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) ? 1.2 : -1;
+}
+function cursorToken() {
+    if (voice.cursor !== null) return voice.cursor;
+    let lo = 0, hi = tokens.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (tokens[m].w < Math.floor(state.pos)) lo = m + 1; else hi = m; }
+    return lo;
+}
+// Local alignment of heard words against tokens[from..to); tolerates missed and extra words.
+function alignHeard(heard, from, to, here) {
+    const n = to - from;
+    let prev = new Float32Array(n + 1), best = { score: 0, end: -1 };
+    for (let i = 1; i <= heard.length; i++) {
+        const row = new Float32Array(n + 1);
+        for (let j = 1; j <= n; j++) {
+            const s = similar(heard[i - 1], tokens[from + j - 1].t);
+            row[j] = Math.max(0, prev[j - 1] + s, prev[j] - 0.8, row[j - 1] - 0.8);
+            if (s > 0 && i >= heard.length - 1) {
+                const at = from + j - 1;
+                const ranked = row[j] - Math.abs(at - here) * 0.03 - (heard.length - i) * 0.5;
+                if (row[j] >= 2.5 && ranked > best.score) best = { score: ranked, raw: row[j], end: at };
             }
         }
-        if (score > bestScore) {
-            bestScore = score;
-            bestMatch = i;
-        }
+        prev = row;
     }
-
-    // Update deviation indicator
-    const badge = $('#deviation-badge');
-    if (bestScore >= 3) {
-        badge.textContent = 'On Script';
-        badge.className = 'deviation-badge';
-        state.lastMatchIndex = bestMatch;
-
-        // Auto-scroll to match position if voice tracking
-        if (state.voiceEnabled && state.isPlaying) {
-            const progress = bestMatch / scriptWords.length;
-            const wrapper = $('#prompter-text-wrapper');
-            const viewport = $('#prompter-viewport');
-            const totalHeight = wrapper.scrollHeight;
-            const targetY = -(totalHeight * progress) + viewport.clientHeight * 0.35;
-
-            // Smooth blend toward voice position
-            const diff = targetY - state.scrollY;
-            if (Math.abs(diff) > 100) {
-                state.scrollY += diff * 0.1;
-            }
-        }
-    } else if (bestScore >= 1) {
-        badge.textContent = 'Drifting';
-        badge.className = 'deviation-badge warning';
-    } else {
-        badge.textContent = 'Off Script';
-        badge.className = 'deviation-badge off-script';
-        state.deviationCount++;
+    return best;
+}
+function followVoice(heard, heardCount) {
+    if (!heard.length || !tokens.length) return;
+    const here = cursorToken();
+    let m = alignHeard(heard, Math.max(0, here - 12), Math.min(tokens.length, here + 45), here);
+    // A distant match needs stronger evidence, so a repeated phrase can't throw you.
+    if (m.end >= 0 && Math.abs(m.end - here) > 12 && m.raw < 6) m = { end: -1 };
+    const lost = heardCount - voice.matchedAt;
+    if (m.end < 0 && lost >= 8) {
+        const far = alignHeard(heard, 0, tokens.length, here);
+        if (far.end >= 0 && far.raw >= 8) m = far;
     }
+    if (m.end >= 0) {
+        voice.cursor = m.end + 1;
+        voice.target = Math.min(state.totalWords, tokens[m.end].w + 1);
+        // Skipped text isn't counted as read
+        if (Math.abs(voice.target - state.pos) > 15) state.pos = Math.max(0, voice.target - heard.length);
+        voice.matchedAt = heardCount; voice.off = false;
+        setBadge('On Script');
+    } else if (lost >= 10) {
+        if (!voice.off) state.deviationCount++;      // one count per departure
+        voice.off = true; setBadge('Off Script', 'off-script');
+    } else if (lost >= 5) setBadge('Drifting', 'warning');
 }
 
 // ── AUDIO RECORDING ───────────────────────────────────────────
@@ -1856,12 +1993,14 @@ async function startRecording() {
         state.audioChunks = [];
         state.mediaRecorder.ondataavailable = (e) => state.audioChunks.push(e.data);
         state.mediaRecorder.onstop = () => {
-            const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
+            const type = state.mediaRecorder.mimeType || 'audio/webm';     // Safari records mp4
+            const blob = new Blob(state.audioChunks, { type });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `vaic-session-${new Date().toISOString().slice(0,10)}.webm`;
+            a.download = `vaic-session-${new Date().toISOString().slice(0,10)}.${type.includes('mp4') ? 'm4a' : 'webm'}`;
             a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
         };
         state.mediaRecorder.start();
         state.isRecording = true;
@@ -1910,13 +2049,12 @@ function renderAnalytics() {
 
     const duration = state.sessionElapsed;
     const mins = (duration / 60).toFixed(1);
-    const avgWpm = Math.round(state.wpmSamples.reduce((s, v) => s + v.wpm, 0) / state.wpmSamples.length);
-    const totalWords = state.rawText.trim() ? state.rawText.trim().split(/\s+/).length : 0;
+    const avgWpm = averageWpm();
 
     $('#a-duration').textContent = mins;
     $('#a-wpm').textContent = avgWpm;
-    $('#a-words').textContent = totalWords;
-    $('#a-deviations').textContent = state.deviationCount;
+    $('#a-words').textContent = Math.round(state.wordsRead);
+    $('#a-deviations').textContent = state.usedVoice ? state.deviationCount : '--';
 
     // Draw WPM chart
     drawWpmChart();
@@ -2002,6 +2140,10 @@ function drawWpmChart() {
 function generateCoachingTips(avgWpm) {
     const tips = [];
     const target = state.targetWpm;
+    if (!state.usedVoice) {
+        $('#coaching-tips').innerHTML = `<div class="coaching-tip">This session scrolled at a set pace, so the numbers show the scroll and not your speaking. Turn on Voice Track to get coaching on how you actually read.</div>`;
+        return;
+    }
 
     if (avgWpm < target - 20) {
         tips.push(`Your average pace of ${avgWpm} WPM is below your target of ${target}. Try increasing your reading speed slightly — you have room to pick up the pace without losing clarity.`);
@@ -2028,7 +2170,7 @@ function generateCoachingTips(avgWpm) {
     if (state.deviationCount > 5) {
         tips.push(`You went off-script ${state.deviationCount} times. If these were intentional (audience engagement, ad-libbing), that's fine. If not, more rehearsal time with this script would help.`);
     } else if (state.deviationCount <= 2) {
-        tips.push(`Excellent script adherence — you stayed on track throughout. This shows strong preparation.`);
+        tips.push(`You stayed close to the script${state.deviationCount ? `, leaving it ${state.deviationCount === 1 ? 'once' : 'twice'}` : ' throughout'}.`);
     }
 
     // WPM variance
@@ -2037,7 +2179,7 @@ function generateCoachingTips(avgWpm) {
         const variance = state.wpmSamples.reduce((s, v) => s + Math.pow(v.wpm - mean, 2), 0) / state.wpmSamples.length;
         const stdDev = Math.sqrt(variance);
         if (stdDev > 25) {
-            tips.push(`Your pacing varied quite a bit (±${Math.round(stdDev)} WPM). Consistent pacing helps audiences follow along. Try using the focus line to maintain steady rhythm.`);
+            tips.push(`Your pacing varied quite a bit (±${Math.round(stdDev)} WPM). Some variety is good; check that the fast stretches weren't your key points.`);
         }
     }
 
@@ -2050,30 +2192,22 @@ function initPrompterControls() {
     $('#btn-reset').addEventListener('click', resetPrompter);
     $('#btn-countdown-start').addEventListener('click', startCountdown);
 
-    // Speed
-    $('#ctrl-speed').addEventListener('input', (e) => {
-        state.speed = parseInt(e.target.value);
-        $('#speed-display').textContent = state.speed;
-    });
+    $('#ctrl-speed').addEventListener('input', (e) => applyPace(+e.target.value));
+    $('#ctrl-fontsize').addEventListener('input', (e) => { if (+e.target.value >= 20) applyFont(+e.target.value); });
+    $('#ctrl-mirror').addEventListener('change', (e) => { applyMirror(e.target.checked); savePref('mirror', state.mirror); });
 
-    // Font size
-    $('#ctrl-fontsize').addEventListener('input', (e) => {
-        state.fontSize = parseInt(e.target.value) || 48;
-        $$('.prompter-line:not(.section-marker)').forEach(el => {
-            el.style.fontSize = state.fontSize + 'px';
-        });
-    });
-
-    // Mirror
-    $('#ctrl-mirror').addEventListener('change', (e) => {
-        state.mirror = e.target.checked;
-        updatePrompterPosition();
+    // Give the keyboard back to the prompter after using a control
+    $$('#prompter-toolbar input, #prompter-toolbar button').forEach(el => {
+        el.addEventListener(el.type === 'number' ? 'change' : 'click', () => el.blur());
+        el.addEventListener('change', () => el.blur());
     });
 
     // Voice toggle
     $('#ctrl-voice').addEventListener('change', (e) => {
-        if (e.target.checked) startVoice();
-        else stopVoice();
+        if (!e.target.checked) stopVoice();
+        else if (state.isPlaying) startVoice();
+        else setVoiceStatus('Voice on when you press play');
+        if (!e.target.checked) setVoiceStatus('Voice off');
     });
 
     // Section panel toggle
@@ -2095,40 +2229,55 @@ function initPrompterControls() {
         $('#shortcuts-overlay').classList.toggle('visible');
     });
 
-    // Click prompter to toggle play
-    $('#prompter-viewport').addEventListener('click', (e) => {
+    $('#btn-exit-fs').addEventListener('click', toggleFullscreen);
+    $('#btn-remote').addEventListener('click', () => window.open('?remote=1', 'promptflow-remote', 'width=460,height=640'));
+
+    // Tap to play or pause; drag or scroll to move through the script
+    const vp = $('#prompter-viewport');
+    const nudge = (dy) => moveTo(posForY(yForPos(state.pos) + dy));
+    let drag = null;
+    vp.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.section-jump-panel, button')) return;
+        drag = { y: e.clientY, start: e.clientY, moved: false };
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        if (Math.abs(e.clientY - drag.start) > 8) drag.moved = true;
+        if (drag.moved) { nudge(drag.y - e.clientY); drag.y = e.clientY; }
+    });
+    window.addEventListener('pointerup', () => { if (drag && !drag.moved) togglePlay(); drag = null; });
+    window.addEventListener('pointercancel', () => { drag = null; });
+    vp.addEventListener('wheel', (e) => {
         if (e.target.closest('.section-jump-panel')) return;
-        togglePlay();
-    });
+        e.preventDefault(); nudge(e.deltaY);
+    }, { passive: false });
+    new ResizeObserver(relayout).observe(vp);
 
-    // Focus line setting
-    $('#set-focus-line').addEventListener('change', (e) => {
-        state.focusLineEnabled = e.target.checked;
-        $('#focus-line').style.display = e.target.checked ? 'block' : 'none';
+    // Settings: applied now and remembered
+    const bind = (id, key, apply) => {
+        const el = $(id), box = el.type === 'checkbox';
+        const saved = prefs[key];
+        if (saved !== undefined) { if (box) el.checked = saved; else el.value = saved; }
+        const run = () => apply(box ? el.checked : +el.value);
+        run();
+        el.addEventListener('change', () => {
+            if (!box) el.value = clamp(+el.value || +el.defaultValue, +el.min, +el.max);
+            run(); savePref(key, box ? el.checked : +el.value);
+        });
+    };
+    bind('#set-default-speed', 'pace', v => { applyPace(v); updateEditorStats(); });
+    bind('#set-default-fontsize', 'font', applyFont);
+    bind('#set-width', 'width', applyWidth);
+    bind('#set-countdown', 'countdown', v => { state.countdownDuration = v; });
+    bind('#set-target-wpm', 'target', v => { state.targetWpm = v; });
+    bind('#set-auto-voice', 'autoVoice', v => {
+        if ($('#ctrl-voice').disabled) return;
+        $('#ctrl-voice').checked = v;
+        if (!v) stopVoice();
     });
-
-    // Progress bar setting
-    $('#set-progress-bar').addEventListener('change', (e) => {
-        $('.prompter-progress').style.display = e.target.checked ? 'block' : 'none';
-    });
-
-    // Settings
-    $('#set-default-speed').addEventListener('change', (e) => {
-        const val = parseInt(e.target.value) || 30;
-        state.speed = val;
-        $('#ctrl-speed').value = val;
-        $('#speed-display').textContent = val;
-    });
-    $('#set-default-fontsize').addEventListener('change', (e) => {
-        state.fontSize = parseInt(e.target.value) || 48;
-        $('#ctrl-fontsize').value = state.fontSize;
-    });
-    $('#set-countdown').addEventListener('change', (e) => {
-        state.countdownDuration = parseInt(e.target.value) || 3;
-    });
-    $('#set-target-wpm').addEventListener('change', (e) => {
-        state.targetWpm = parseInt(e.target.value) || 150;
-    });
+    bind('#set-focus-line', 'focusLine', v => { $('#focus-line').style.display = v ? 'block' : 'none'; });
+    bind('#set-progress-bar', 'progressBar', v => { $('.prompter-progress').style.display = v ? 'block' : 'none'; });
+    applyMirror(!!prefs.mirror);
 
     // Clear library
     $('#btn-clear-library').addEventListener('click', async () => {
@@ -2136,6 +2285,10 @@ function initPrompterControls() {
         await dbClearAll();
         state.scripts = [];
         state.currentScriptId = null;
+        clearTimeout(saveTimer); saveTimer = null;
+        $('#script-title').value = 'Untitled Script';
+        $('#script-content').value = '';
+        updateEditorStats();
         renderScriptList();
     });
 
@@ -2143,93 +2296,51 @@ function initPrompterControls() {
     $('#btn-export-report').addEventListener('click', exportReport);
 }
 
-function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().then(() => {
-            document.body.classList.add('prompter-fullscreen');
-            $('#btn-fullscreen').textContent = 'Exit FS';
-        });
-    } else {
-        document.exitFullscreen().then(() => {
-            document.body.classList.remove('prompter-fullscreen');
-            $('#btn-fullscreen').textContent = 'Fullscreen';
-        });
-    }
+function setFullscreenUI(on) {
+    document.body.classList.toggle('prompter-fullscreen', on);
+    $('#btn-fullscreen').textContent = on ? 'Exit FS' : 'Fullscreen';
 }
-
-document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) {
-        document.body.classList.remove('prompter-fullscreen');
-        $('#btn-fullscreen').textContent = 'Fullscreen';
-    }
-});
+function toggleFullscreen() {
+    const on = !document.body.classList.contains('prompter-fullscreen');
+    setFullscreenUI(on);        // works even where the browser has no fullscreen (iPhone)
+    if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFullscreenUI(false); });
 
 // ── KEYBOARD SHORTCUTS ────────────────────────────────────────
 function initKeyboard() {
     document.addEventListener('keydown', (e) => {
-        // Don't fire shortcuts when typing in inputs
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-
-        switch(e.key) {
-            case ' ':
-                e.preventDefault();
-                if ($('#page-prompter').classList.contains('active')) togglePlay();
-                break;
-            case 'r': case 'R':
-                if (!e.ctrlKey && !e.metaKey) resetPrompter();
-                break;
-            case 'ArrowUp':
-                e.preventDefault();
-                state.speed = Math.min(100, state.speed + 5);
-                $('#ctrl-speed').value = state.speed;
-                $('#speed-display').textContent = state.speed;
-                break;
-            case 'ArrowDown':
-                e.preventDefault();
-                state.speed = Math.max(1, state.speed - 5);
-                $('#ctrl-speed').value = state.speed;
-                $('#speed-display').textContent = state.speed;
-                break;
-            case '+': case '=':
-                state.fontSize = Math.min(120, state.fontSize + 4);
-                $('#ctrl-fontsize').value = state.fontSize;
-                $$('.prompter-line:not(.section-marker)').forEach(el => el.style.fontSize = state.fontSize + 'px');
-                break;
-            case '-': case '_':
-                state.fontSize = Math.max(20, state.fontSize - 4);
-                $('#ctrl-fontsize').value = state.fontSize;
-                $$('.prompter-line:not(.section-marker)').forEach(el => el.style.fontSize = state.fontSize + 'px');
-                break;
-            case 'm': case 'M':
-                state.mirror = !state.mirror;
-                $('#ctrl-mirror').checked = state.mirror;
-                updatePrompterPosition();
-                break;
-            case 'f': case 'F':
-                toggleFullscreen();
-                break;
-            case 'v': case 'V':
-                const vc = $('#ctrl-voice');
-                vc.checked = !vc.checked;
-                vc.dispatchEvent(new Event('change'));
-                break;
-            case 's': case 'S':
-                $('#section-jump-panel').classList.toggle('visible');
-                break;
-            case 'c': case 'C':
-                if ($('#page-prompter').classList.contains('active')) startCountdown();
-                break;
-            case '?':
-                $('#shortcuts-overlay').classList.toggle('visible');
-                break;
+        // Leave typing and browser shortcuts (copy, find, reload) alone
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.matches('textarea, select, input:not([type=checkbox]):not([type=range])')) return;
+        if (e.key === '?') return void $('#shortcuts-overlay').classList.toggle('visible');
+        if (e.key === 'Escape') {
+            $('#shortcuts-overlay').classList.remove('visible');
+            cancelCountdown();
+            if (document.body.classList.contains('prompter-fullscreen')) toggleFullscreen();
+            return;
         }
-
-        // Ctrl+R for recording
-        if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
-            e.preventDefault();
-            if (state.isRecording) stopRecording();
-            else startRecording();
-        }
+        if (!$('#page-prompter').classList.contains('active')) return;
+        const keys = {
+            ' ': togglePlay,
+            r: () => { if (!e.shiftKey) resetPrompter(); else if (state.isRecording) stopRecording(); else startRecording(); },
+            ArrowUp: () => applyPace(state.speed + 5),
+            ArrowDown: () => applyPace(state.speed - 5),
+            ArrowLeft: () => moveRows(-1),
+            ArrowRight: () => moveRows(1),
+            PageUp: () => stepSection(-1),
+            PageDown: () => stepSection(1),
+            '+': () => applyFont(state.fontSize + 4), '=': () => applyFont(state.fontSize + 4),
+            '-': () => applyFont(state.fontSize - 4), _: () => applyFont(state.fontSize - 4),
+            m: () => $('#ctrl-mirror').click(),
+            f: toggleFullscreen,
+            v: () => $('#ctrl-voice').click(),
+            s: () => $('#section-jump-panel').classList.toggle('visible'),
+            c: startCountdown,
+        };
+        const run = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+        if (run) { e.preventDefault(); if (!e.repeat || /Arrow|[+=_-]/.test(e.key)) run(); }
     });
 }
 
@@ -2240,10 +2351,11 @@ function exportReport() {
         return;
     }
 
-    const avgWpm = Math.round(state.wpmSamples.reduce((s, v) => s + v.wpm, 0) / state.wpmSamples.length);
+    const avgWpm = averageWpm();
     const duration = (state.sessionElapsed / 60).toFixed(1);
     const date = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
+    generateCoachingTips(avgWpm);
     const report = `
 VAIC PROMPTFLOW — SESSION REPORT
 ================================
@@ -2255,8 +2367,8 @@ SESSION SUMMARY
 Duration:       ${duration} minutes
 Average WPM:    ${avgWpm}
 Target WPM:     ${state.targetWpm}
-Deviations:     ${state.deviationCount}
-Total Words:    ${state.rawText.trim() ? state.rawText.trim().split(/\\s+/).length : 0}
+Off script:     ${state.usedVoice ? state.deviationCount : 'not measured (Voice Track was off)'}
+Words Read:     ${Math.round(state.wordsRead)}
 
 WPM OVER TIME
 ─────────────
@@ -2268,8 +2380,7 @@ ${state.wpmSamples.filter((_, i) => i % 5 === 0).map(s => {
 
 COACHING NOTES
 ──────────────
-${avgWpm < state.targetWpm - 20 ? '• Consider increasing pace slightly to match your target.' : avgWpm > state.targetWpm + 20 ? '• Consider slowing down for better audience comprehension.' : '• Your pacing is well-calibrated to your target.'}
-${state.deviationCount > 5 ? '• Multiple off-script moments detected. Additional rehearsal recommended.' : '• Strong script adherence throughout the session.'}
+${[...$$('#coaching-tips .coaching-tip')].map(t => '• ' + t.textContent).join('\n')}
 
 ─────────────────────────────────
 Powered by VAIC PromptFlow
@@ -2287,42 +2398,77 @@ Voss AI Consulting
 
 // ── MULTI-WINDOW CONTROL (BroadcastChannel) ───────────────────
 let controlChannel = null;
+const isRemote = new URLSearchParams(location.search).has('remote');
 
+function sendState() {
+    if (!controlChannel || isRemote) return;
+    const w = Math.floor(state.pos);
+    controlChannel.postMessage({ type: 'state', loaded: !!state.totalWords, playing: state.isPlaying, pace: state.speed,
+        elapsed: fmtTime(state.activeTime), section: state.prompterSections[currentSection()]?.name || '',
+        progress: state.totalWords ? Math.round(100 * state.pos / state.totalWords) : 0,
+        next: wordEls.slice(w, w + 45).map(el => el.textContent).join(' ') });
+}
 function initMultiWindow() {
     if (!('BroadcastChannel' in window)) return;
     controlChannel = new BroadcastChannel('vaic-promptflow');
-
-    controlChannel.onmessage = (e) => {
-        const { action, value } = e.data;
-        switch (action) {
-            case 'play': startPlaying(); break;
-            case 'pause': stopPlaying(); break;
-            case 'toggle': togglePlay(); break;
-            case 'reset': resetPrompter(); break;
-            case 'speed': state.speed = value; $('#ctrl-speed').value = value; $('#speed-display').textContent = value; break;
-            case 'fontSize': state.fontSize = value; $('#ctrl-fontsize').value = value;
-                $$('.prompter-line:not(.section-marker)').forEach(el => el.style.fontSize = value + 'px');
-                break;
-        }
+    controlChannel.onmessage = ({ data }) => {
+        if (data.type !== 'cmd') return;
+        const v = data.val;
+        ({ toggle: togglePlay, reset: resetPrompter, hello: sendState,
+           section: () => stepSection(v), rows: () => moveRows(v),
+           pace: () => applyPace(state.speed + v), font: () => applyFont(state.fontSize + v) })[data.cmd]?.();
     };
+    sendState();
+}
+function initRemote() {
+    document.body.classList.add('is-remote');
+    document.title = 'PromptFlow Remote';
+    controlChannel = new BroadcastChannel('vaic-promptflow');
+    const send = (cmd, val) => controlChannel.postMessage({ type: 'cmd', cmd, val });
+    $$('#remote [data-cmd]').forEach(b => b.addEventListener('click', () => { send(b.dataset.cmd, +b.dataset.val); b.blur(); }));
+    controlChannel.onmessage = ({ data: d }) => {
+        if (d.type !== 'state') return;
+        $('#r-play').textContent = d.playing ? 'Pause' : 'Play';
+        $('#r-status').textContent = d.loaded
+            ? [d.section, d.elapsed, d.progress + '% through', d.pace + ' wpm'].filter(Boolean).join('  ·  ')
+            : 'Connected. Load a script in the main window.';
+        $('#r-next').textContent = d.next;
+    };
+    document.addEventListener('keydown', (e) => {
+        const k = { ' ': ['toggle'], PageDown: ['section', 1], PageUp: ['section', -1], ArrowRight: ['rows', 1],
+            ArrowLeft: ['rows', -1], ArrowUp: ['pace', 5], ArrowDown: ['pace', -5] }[e.key];
+        if (k) { e.preventDefault(); send(...k); }
+    });
+    send('hello');
+}
+
+// ── SAVED PREFERENCES ─────────────────────────────────────────
+let prefs = {};
+try { prefs = JSON.parse(localStorage.getItem('promptflow') || '{}'); } catch (e) {}
+function savePref(key, value) {
+    prefs[key] = value;
+    try { localStorage.setItem('promptflow', JSON.stringify(prefs)); } catch (e) {}
 }
 
 // ── INIT ──────────────────────────────────────────────────────
 async function init() {
+    if (isRemote) return initRemote();
     initSplash();
     initNav();
 
-    await openDB();
-    await loadScripts();
+    try { await openDB(); await loadScripts(); }
+    catch (e) { $('#save-status').textContent = 'Not saved: this browser is blocking storage'; }
     renderScriptList();
 
     initEditor();
     initDragDrop();
-    initPrompterControls();
     initVoice();
+    initPrompterControls();
     initKeyboard();
     initMultiWindow();
 
+    const last = state.scripts.find(s => s.id === prefs.lastScript);
+    if (last) openScript(last);
     updateEditorStats();
 }
 
@@ -2330,7 +2476,7 @@ init();
 </script>
 
 <script>
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
       .then(r => console.log('SW registered:', r.scope))
