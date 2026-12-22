@@ -42,6 +42,12 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 - Visual pacing indicator (too fast / on target / too slow)
 - WPM tracking over time for session analytics
 
+### Claude Coach (bring your own API key)
+- Add a Claude API key in Settings (kept only in that browser, sent only to Anthropic)
+- After a session, Claude reads your numbers, pace by section, off-script moments and earlier runs of the same script
+- Returns what worked, the three things to work on, a drill for the next run, and line edits you can apply with one click
+- Choose Sonnet, Haiku or Opus; usage is billed to your own Anthropic account
+
 ### Session Reports
 - Exportable text reports with session duration, average WPM, deviation count
 - WPM-over-time data points

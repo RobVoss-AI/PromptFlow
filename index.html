@@ -480,6 +480,25 @@
             margin-bottom: 8px; font-size: 14px; line-height: 1.5; color: var(--text-secondary);
             border-left: 3px solid var(--gold-primary);
         }
+        .ai-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 24px; }
+        .ai-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .ai-card h3 { font-size: 16px; color: var(--gold-light); }
+        .ai-status { font-size: 13px; color: var(--text-secondary); }
+        .ai-status.err { color: #ff8a7a; }
+        .ai-result h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); margin: 18px 0 8px; }
+        .ai-result p, .ai-result li { font-size: 14px; line-height: 1.6; color: var(--text-primary); }
+        .ai-result ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+        .ai-item { padding: 12px 16px; background: var(--bg-panel); border-radius: var(--radius); margin-bottom: 8px; border-left: 3px solid var(--gold-primary); font-size: 14px; line-height: 1.55; }
+        .ai-item .where { font-size: 12px; color: var(--gold-light); font-weight: 600; margin-bottom: 4px; }
+        .ai-edit .from { color: var(--text-secondary); text-decoration: line-through; }
+        .ai-edit .to { color: var(--text-primary); margin-top: 4px; }
+        .ai-edit .why { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
+        .section-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .section-table th, .section-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(45,95,138,0.2); }
+        .section-table th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+        .section-table td.num { font-variant-numeric: tabular-nums; color: var(--gold-light); }
+        .key-row { display: flex; gap: 8px; align-items: center; }
+        .key-row .input { width: 320px; font-family: var(--font-mono); font-size: 13px; }
         .no-data-msg {
             text-align: center; color: var(--text-muted); padding: 60px 20px; font-size: 15px;
         }
@@ -871,8 +890,20 @@ In summary..."></textarea>
                         <h3>Speaking Pace Over Time</h3>
                         <canvas id="wpm-chart" height="200"></canvas>
                     </div>
+                    <div class="chart-container" id="section-pace-card">
+                        <h3>Pace by Section</h3>
+                        <div id="section-pace"></div>
+                    </div>
+                    <div class="ai-card" id="ai-card">
+                        <div class="ai-card-head">
+                            <h3>Claude Coach</h3>
+                            <button class="btn btn-gold btn-sm" id="btn-ai-coach">Get Claude's feedback</button>
+                        </div>
+                        <div class="ai-status" id="ai-status">Claude reads this session, your script and your recent practice runs, then tells you what to work on and which lines to rewrite.</div>
+                        <div class="ai-result" id="ai-result"></div>
+                    </div>
                     <div class="coaching-card">
-                        <h3>Coaching Insights</h3>
+                        <h3>Quick Insights</h3>
                         <div id="coaching-tips"></div>
                     </div>
                 </div>
@@ -937,6 +968,41 @@ In summary..."></textarea>
                     </div>
                 </div>
                 <div class="settings-group">
+                    <h3>Claude Coach</h3>
+                    <div class="setting-row">
+                        <div>
+                            <label for="set-api-key">Claude API key</label>
+                            <div class="setting-desc">From console.anthropic.com. Kept only in this browser on this device and sent only to Anthropic. Usage is billed to your API account; set a monthly spend limit there.</div>
+                        </div>
+                        <div class="key-row">
+                            <input type="password" class="input" id="set-api-key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+                            <button class="btn btn-blue btn-sm" id="btn-test-key">Save &amp; test</button>
+                            <button class="btn btn-ghost btn-sm" id="btn-forget-key">Forget</button>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div><label></label><div class="setting-desc" id="key-status">No key saved. The rest of PromptFlow works without one.</div></div>
+                    </div>
+                    <div class="setting-row">
+                        <div>
+                            <label for="set-ai-model">Model</label>
+                            <div class="setting-desc">Sonnet is the balanced choice. Haiku is cheaper and faster; Opus is the most thorough.</div>
+                        </div>
+                        <select id="set-ai-model" style="width:200px;">
+                            <option value="claude-sonnet-5-6">Claude Sonnet 5.6</option>
+                            <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+                            <option value="claude-opus-5-6">Claude Opus 5.6</option>
+                        </select>
+                    </div>
+                    <div class="setting-row">
+                        <div>
+                            <label for="set-ai-goal">What you're preparing for</label>
+                            <div class="setting-desc">Optional. Claude tailors feedback to it, e.g. "45-minute keynote for school board members" or "2-minute LinkedIn video".</div>
+                        </div>
+                        <input type="text" class="input" style="width:320px;" id="set-ai-goal" maxlength="200">
+                    </div>
+                </div>
+                <div class="settings-group">
                     <h3>Display</h3>
                     <div class="setting-row">
                         <div>
@@ -997,6 +1063,9 @@ const state = {
     voiceEnabled: false,
     voiceRecognition: null,
     usedVoice: false,
+    sectionStats: [],
+    offScript: [],
+    sessionScript: null,
     deviationCount: 0,
 
     // Session tracking
@@ -1741,6 +1810,9 @@ function animate(ts) {
     state.pos = clamp(state.pos, 0, state.totalWords);
     state.activeTime += dt;
     state.wordsRead += Math.max(0, state.pos - before);
+    const lead = state.sectionStats.length > state.prompterSections.length ? 1 : 0;
+    const sec = state.sectionStats[currentSection() + lead];
+    if (sec) { sec.seconds += dt; sec.words += Math.max(0, state.pos - before); }
     // Ease the page so short lines don't make it lurch.
     state.scrollY += (targetScroll() - state.scrollY) * (1 - Math.exp(-dt / 0.45));
     updatePrompterPosition(); updateProgress(); markRead();
@@ -1836,7 +1908,11 @@ function startCountdown() {
 let sessionTimer = null;
 function startSession() {
     Object.assign(state, { sessionActive: true, sessionElapsed: 0, activeTime: 0, wordsRead: 0,
-        wpmSamples: [], deviationCount: 0, usedVoice: false, liveWpm: 0 });
+        wpmSamples: [], deviationCount: 0, usedVoice: false, liveWpm: 0, offScript: [] });
+    state.sessionScript = { id: state.currentScriptId, title: $('#script-title').value || 'Untitled', text: state.rawText, startedAt: Date.now() };
+    const names = state.prompterSections.length && state.prompterSections[0].word === 0 ? [] : ['(Opening, before the first heading)'];
+    state.sectionStats = [...names, ...state.prompterSections.map(s => s.name)].map(name => ({ name, seconds: 0, words: 0 }));
+    lastAi = null;
     const history = [];
     sessionTimer = setInterval(() => {
         if (!state.isPlaying) return;               // paused time doesn't count against your pace
@@ -1858,6 +1934,7 @@ function endSession() {
     clearInterval(sessionTimer); sessionTimer = null;
     state.liveWpm = 0;
     stopVoice();
+    saveHistory();
 }
 const averageWpm = () => state.activeTime > 1 ? Math.round(state.wordsRead / state.activeTime * 60) : 0;
 
@@ -1973,6 +2050,8 @@ function followVoice(heard, heardCount) {
         if (far.end >= 0 && far.raw >= 8) m = far;
     }
     if (m.end >= 0) {
+        const open = state.offScript[state.offScript.length - 1];
+        if (voice.off && open && open.rejoinedAt == null) open.rejoinedAt = tokens[m.end].w;
         voice.cursor = m.end + 1;
         voice.target = Math.min(state.totalWords, tokens[m.end].w + 1);
         // Skipped text isn't counted as read
@@ -1980,7 +2059,12 @@ function followVoice(heard, heardCount) {
         voice.matchedAt = heardCount; voice.off = false;
         setBadge('On Script');
     } else if (lost >= 10) {
-        if (!voice.off) state.deviationCount++;      // one count per departure
+        if (!voice.off) {                            // one count per departure
+            state.deviationCount++;
+            const at = Math.floor(state.pos);
+            state.offScript.push({ at, section: state.prompterSections[currentSection()]?.name || '',
+                scriptHere: wordEls.slice(at, at + 14).map(e => e.textContent).join(' '), heard: heard.join(' '), rejoinedAt: null });
+        }
         voice.off = true; setBadge('Off Script', 'off-script');
     } else if (lost >= 5) setBadge('Drifting', 'warning');
 }
@@ -2056,8 +2140,9 @@ function renderAnalytics() {
     $('#a-words').textContent = Math.round(state.wordsRead);
     $('#a-deviations').textContent = state.usedVoice ? state.deviationCount : '--';
 
-    // Draw WPM chart
     drawWpmChart();
+    renderSectionPace();
+    renderAiCard();
 
     // Generate coaching tips
     generateCoachingTips(avgWpm);
@@ -2186,6 +2271,175 @@ function generateCoachingTips(avgWpm) {
     $('#coaching-tips').innerHTML = tips.map(t => `<div class="coaching-tip">${t}</div>`).join('');
 }
 
+function sectionRows() {
+    return state.sectionStats.filter(s => s.seconds >= 3).map(s => ({
+        name: s.name, seconds: Math.round(s.seconds), words: Math.round(s.words),
+        wpm: Math.round(s.words / s.seconds * 60) }));
+}
+function renderSectionPace() {
+    const rows = sectionRows();
+    $('#section-pace-card').style.display = rows.length > 1 ? '' : 'none';
+    $('#section-pace').innerHTML = `<table class="section-table"><tr><th>Section</th><th>Time</th><th>Words</th><th>Pace</th></tr>${
+        rows.map(r => `<tr><td>${escHtml(r.name)}</td><td class="num">${fmtTime(r.seconds)}</td><td class="num">${r.words}</td><td class="num">${r.wpm} wpm</td></tr>`).join('')}</table>`;
+}
+
+// ── PRACTICE HISTORY (this device) ────────────────────────────
+function loadHistory() {
+    try { return JSON.parse(localStorage.getItem('promptflow-history') || '[]'); } catch (e) { return []; }
+}
+function saveHistory() {
+    if (state.activeTime < 20 || !state.sessionScript) return;
+    const h = loadHistory();
+    h.push({ date: new Date(state.sessionScript.startedAt).toISOString(), scriptId: state.sessionScript.id,
+        title: state.sessionScript.title, minutes: +(state.activeTime / 60).toFixed(1), avgWpm: averageWpm(),
+        voice: state.usedVoice, offScript: state.usedVoice ? state.deviationCount : null,
+        completed: state.totalWords ? Math.round(100 * state.pos / state.totalWords) : 0, sections: sectionRows() });
+    try { localStorage.setItem('promptflow-history', JSON.stringify(h.slice(-40))); } catch (e) {}
+}
+
+// ── CLAUDE COACH ──────────────────────────────────────────────
+// Bring-your-own-key: the browser calls Anthropic directly. Nothing goes to Voss AI servers.
+let lastAi = null, aiBusy = false;
+const AI_SCHEMA_HINT = `{
+  "headline": "one sentence: the single most useful thing to work on next",
+  "summary": "2-4 sentences on how this run went, grounded in the numbers",
+  "strengths": ["specific things that went well, citing a section or number"],
+  "focus": [{"where": "section name or quoted phrase", "issue": "what happened", "fix": "what to do differently next run"}],
+  "script_edits": [{"original": "exact text from the script", "suggested": "rewrite that is easier to say", "why": "short reason"}],
+  "next_run": "one concrete drill or goal for the next practice run",
+  "trend": "comparison with earlier runs of this script, or empty string if there are none"
+}`;
+function getKey() { try { return localStorage.getItem('promptflow-claude-key') || ''; } catch (e) { return ''; } }
+function setKeyStatus(text, err) { const el = $('#key-status'); el.textContent = text; el.style.color = err ? '#ff8a7a' : ''; }
+
+async function callClaude(prompt, maxTokens = 2500) {
+    const key = getKey();
+    if (!key) throw new Error('Add your Claude API key in Settings first.');
+    let res;
+    try {
+        res = await fetch('https://api.anthropic.com/v1/messages', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01',
+                'anthropic-dangerous-direct-browser-access': 'true' },
+            body: JSON.stringify({ model: prefs.aiModel || 'claude-sonnet-5-6', max_tokens: maxTokens,
+                system: 'You are a warm, direct speaking coach inside PromptFlow, a teleprompter. You coach delivery from measured data. Never invent numbers; use only what the session data shows. If a measure is missing (for example voice tracking was off, so pace reflects the scroll setting rather than the speaker), say so plainly and do not judge delivery on it. Respond with JSON only, no markdown fences.',
+                messages: [{ role: 'user', content: prompt }] }),
+        });
+    } catch (e) { throw new Error("Couldn't reach Claude. Check your internet connection."); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const msg = data.error?.message || '';
+        if (res.status === 401) throw new Error('Anthropic did not accept that API key. Check it in Settings.');
+        if (res.status === 403) throw new Error('This key is not allowed to make that request. ' + msg);
+        if (res.status === 404 && /model/i.test(msg)) throw new Error('Your account does not have that model. Pick another in Settings.');
+        if (res.status === 429) throw new Error('Rate limit or spend limit reached on your API account. ' + msg);
+        if (res.status >= 500) throw new Error('Claude is busy right now. Try again in a minute.');
+        throw new Error(msg || `Request failed (${res.status}).`);
+    }
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    if (data.stop_reason === 'refusal') throw new Error('Claude declined to review this session.');
+    return { text, stop: data.stop_reason, usage: data.usage };
+}
+function parseJson(text) {
+    const a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if (a < 0 || b < a) return null;
+    try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+function buildCoachPrompt() {
+    const sc = state.sessionScript || { title: $('#script-title').value, text: state.rawText, id: state.currentScriptId };
+    const past = loadHistory().filter(h => h.scriptId && h.scriptId === sc.id && h.date !== new Date(sc.startedAt || 0).toISOString()).slice(-5);
+    const session = {
+        script_title: sc.title,
+        script_words: countWords(sc.text),
+        reached_percent: state.totalWords ? Math.round(100 * state.pos / state.totalWords) : 0,
+        speaking_minutes: +(state.activeTime / 60).toFixed(1),
+        voice_tracking: state.usedVoice ? 'on: pace and off-script data come from the speaker\'s voice' : 'off: the script scrolled at a fixed pace, so pace reflects the scroll setting, not the speaker',
+        average_wpm: averageWpm(),
+        target_wpm: state.targetWpm,
+        set_scroll_pace_wpm: state.speed,
+        pace_every_5s: state.wpmSamples.filter((_, i) => i % 5 === 0).map(s => `${fmtTime(s.time)} ${s.wpm}`),
+        sections: sectionRows(),
+        off_script_moments: state.usedVoice ? state.offScript.map(o => ({ section: o.section, script_at_that_point: o.scriptHere,
+            speaker_said: o.heard, rejoined: o.rejoinedAt == null ? 'did not rejoin' : (o.rejoinedAt > o.at + 15 ? 'skipped ahead ' + (o.rejoinedAt - o.at) + ' words' : 'rejoined nearby') })) : 'not measured',
+        earlier_runs_of_this_script: past,
+    };
+    const goal = (prefs.aiGoal || '').trim();
+    return `Coach me on this practice run.${goal ? `\nWhat I'm preparing for: ${goal}` : ''}
+
+<session_data>
+${JSON.stringify(session, null, 1)}
+</session_data>
+
+<script_text>
+${sc.text}
+</script_text>
+
+Lines starting "## " are section headings and [bracketed] text is stage cues; neither is spoken. Speech recognition mishears words, so treat "speaker_said" as approximate and don't count small mismatches as mistakes.
+Script edits: suggest up to 4, only for lines that tripped me up, sound written rather than spoken, or run long. "original" must be copied exactly from the script.
+Keep focus to the 3 most important items. Reply with JSON in exactly this shape:
+${AI_SCHEMA_HINT}`;
+}
+
+function renderAiCard() {
+    const btn = $('#btn-ai-coach');
+    btn.disabled = aiBusy;
+    if (!getKey()) {
+        btn.textContent = 'Add API key in Settings';
+        if (!lastAi) $('#ai-status').textContent = 'Connect your own Claude API key in Settings to get coaching on each session: what to work on, section by section, and which lines to rewrite.';
+    } else btn.textContent = lastAi ? 'Ask again' : "Get Claude's feedback";
+    $('#ai-result').innerHTML = lastAi ? renderAiResult(lastAi) : '';
+}
+function renderAiResult(r) {
+    const list = (a) => Array.isArray(a) ? a : [];
+    const e = (v) => escHtml(String(v ?? ''));
+    let h = '';
+    if (r.headline) h += `<div class="ai-item" style="font-size:16px;font-weight:600;">${e(r.headline)}</div>`;
+    if (r.summary) h += `<p>${e(r.summary)}</p>`;
+    if (list(r.strengths).length) h += `<h4>What worked</h4><ul>${list(r.strengths).map(s => `<li>${e(s)}</li>`).join('')}</ul>`;
+    if (list(r.focus).length) h += `<h4>Work on next</h4>${list(r.focus).map(f => `<div class="ai-item">${f.where ? `<div class="where">${e(f.where)}</div>` : ''}${e(f.issue)}${f.fix ? `<div style="margin-top:6px;"><strong>Try:</strong> ${e(f.fix)}</div>` : ''}</div>`).join('')}`;
+    const edits = aiEdits(r);
+    if (edits.length) h += `<h4>Script edits</h4>${edits.map((x, i) => `<div class="ai-item ai-edit"><div class="from">${e(x.original)}</div><div class="to">${e(x.suggested)}</div>${x.why ? `<div class="why">${e(x.why)}</div>` : ''}<div style="margin-top:8px;"><button class="btn btn-ghost btn-sm" data-edit="${i}">Apply to script</button></div></div>`).join('')}`;
+    if (r.next_run) h += `<h4>Next run</h4><p>${e(r.next_run)}</p>`;
+    if (r.trend) h += `<h4>Compared with earlier runs</h4><p>${e(r.trend)}</p>`;
+    if (r._raw) h += `<p style="white-space:pre-wrap;">${e(r._raw)}</p>`;
+    return h;
+}
+// Only edits whose original line really is in the script
+function aiEdits(r) {
+    const text = (state.sessionScript || {}).text || state.rawText;
+    return (Array.isArray(r?.script_edits) ? r.script_edits : []).filter(x => x && x.original && x.suggested && text.includes(x.original));
+}
+async function applyEdit(i) {
+    const x = aiEdits(lastAi)[i];
+    const box = $('#script-content');
+    const sc = state.sessionScript;
+    if (!x) return;
+    if (sc && sc.id && sc.id !== state.currentScriptId) {
+        const s = state.scripts.find(s => s.id === sc.id);
+        if (s) { await flushSave(); openScript(s); }
+    }
+    if (!box.value.includes(x.original)) return alert("That line isn't in the script any more, so it wasn't changed.");
+    box.value = box.value.replace(x.original, x.suggested);
+    updateEditorStats(); markDirty();
+    const btn = $(`[data-edit="${i}"]`); if (btn) { btn.textContent = 'Applied'; btn.disabled = true; }
+}
+async function runCoach() {
+    if (!getKey()) { switchToPage('settings'); $('#set-api-key').focus(); return; }
+    if (aiBusy) return;
+    aiBusy = true; renderAiCard();
+    const status = $('#ai-status');
+    status.className = 'ai-status'; status.textContent = 'Claude is reviewing your session…';
+    try {
+        const { text, stop } = await callClaude(buildCoachPrompt());
+        const parsed = parseJson(text);
+        lastAi = parsed || { _raw: text };
+        status.textContent = stop === 'max_tokens' ? 'Claude ran out of room, so this feedback may be cut short.' : 'Feedback from Claude. Numbers come from this session; check suggested edits before you keep them.';
+    } catch (e) {
+        status.className = 'ai-status err'; status.textContent = e.message;
+    } finally { aiBusy = false; renderAiCard(); }
+}
+
 // ── PROMPTER CONTROLS INIT ────────────────────────────────────
 function initPrompterControls() {
     $('#btn-play-pause').addEventListener('click', togglePlay);
@@ -2294,6 +2548,31 @@ function initPrompterControls() {
 
     // Export report
     $('#btn-export-report').addEventListener('click', exportReport);
+
+    // Claude Coach
+    $('#btn-ai-coach').addEventListener('click', runCoach);
+    $('#ai-result').addEventListener('click', (e) => { const b = e.target.closest('[data-edit]'); if (b) applyEdit(+b.dataset.edit); });
+    const keyBox = $('#set-api-key');
+    if (getKey()) { keyBox.value = getKey(); setKeyStatus('Key saved on this device.'); }
+    $('#btn-test-key').addEventListener('click', async () => {
+        const k = keyBox.value.trim();
+        if (!k) return setKeyStatus('Paste a key first.', true);
+        try { localStorage.setItem('promptflow-claude-key', k); } catch (e) { return setKeyStatus('This browser is blocking storage, so the key cannot be saved.', true); }
+        setKeyStatus('Testing…');
+        try { await callClaude('Reply with {"ok":true}', 20); setKeyStatus('Key works and is saved on this device.'); }
+        catch (e) { setKeyStatus(e.message, true); }
+        renderAiCard();
+    });
+    $('#btn-forget-key').addEventListener('click', () => {
+        try { localStorage.removeItem('promptflow-claude-key'); } catch (e) {}
+        keyBox.value = ''; setKeyStatus('Key removed from this device.'); renderAiCard();
+    });
+    const modelSel = $('#set-ai-model');
+    if (prefs.aiModel) modelSel.value = prefs.aiModel;
+    modelSel.addEventListener('change', () => savePref('aiModel', modelSel.value));
+    const goal = $('#set-ai-goal');
+    goal.value = prefs.aiGoal || '';
+    goal.addEventListener('change', () => savePref('aiGoal', goal.value.trim()));
 }
 
 function setFullscreenUI(on) {
@@ -2378,6 +2657,17 @@ ${state.wpmSamples.filter((_, i) => i % 5 === 0).map(s => {
     return `${m}:${sec.toString().padStart(2, '0')}  →  ${s.wpm} WPM`;
 }).join('\n')}
 
+PACE BY SECTION
+───────────────
+${sectionRows().map(r => `${r.name}: ${r.wpm} WPM over ${fmtTime(r.seconds)}`).join('\n') || '(no sections)'}
+${lastAi && !lastAi._raw ? `
+CLAUDE COACH
+────────────
+${lastAi.headline || ''}
+${lastAi.summary || ''}
+${(lastAi.focus || []).map(f => `• ${f.where ? f.where + ': ' : ''}${f.issue} Try: ${f.fix}`).join('\n')}
+Next run: ${lastAi.next_run || ''}
+` : ''}
 COACHING NOTES
 ──────────────
 ${[...$$('#coaching-tips .coaching-tip')].map(t => '• ' + t.textContent).join('\n')}
