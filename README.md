@@ -10,6 +10,11 @@ Built as a Progressive Web App (PWA). Installable on iOS, Android, and desktop. 
 
 ---
 
+## Files
+
+- `index.html`: landing page (film, fonts and images in `site/`)
+- `app.html`: the app, also served at `/app`
+
 ## Features
 
 ### Script Management

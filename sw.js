@@ -1,6 +1,6 @@
-// Network first, so updates arrive on the next visit; the cache is the offline copy.
-const CACHE_NAME = 'vaic-promptflow-v2';
-const ASSETS = ['./', 'index.html', 'jszip.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+// Network first, so updates arrive on the next visit; the cache is the offline copy of the app.
+const CACHE_NAME = 'vaic-promptflow-v3';
+const ASSETS = ['app.html', 'jszip.min.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
@@ -14,14 +14,17 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  // Leave other sites, video and the landing page's own media to the browser
+  if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range') || url.pathname.includes('/site/')) return;
   e.respondWith(
     fetch(e.request).then(res => {
-      if (res.ok) {
+      if (res.status === 200) {
         const copy = res.clone();
         e.waitUntil(caches.open(CACHE_NAME).then(c => c.put(e.request, copy)));
       }
       return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
+    }).catch(async () => (await caches.match(e.request, { ignoreSearch: true }))
+      || (e.request.mode === 'navigate' ? caches.match('app.html') : Response.error()))
   );
 });
